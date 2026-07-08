@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Production builds
+dist/
+**/dist/
+
+# Environment secrets
+.env
+**/.env
+
+# OS-specific clutter
+.DS_Store
+Thumbs.db
