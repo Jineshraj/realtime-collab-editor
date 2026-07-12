@@ -1,6 +1,6 @@
 import "./App.css";
 import Editor from "@monaco-editor/react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MonacoBinding } from "y-monaco";
 import * as Y from "yjs";
 import { SocketIOProvider } from "y-socket.io";
@@ -10,25 +10,60 @@ function App() {
   const [username, setUsername] = useState(() => {
     return new URLSearchParams(window.location.search).get("username") || "";
   });
+  const [users, setUsers] = useState([]);
 
   const ydoc = useMemo(() => new Y.Doc(), []);
   const yText = useMemo(() => ydoc.getText("monaco"), [ydoc]);
 
   const handleMount = (editor) => {
     editorRef.current = editor;
-    const provider = new SocketIOProvider(
-      "http://localhost:3000",
-      "monaco",
-      ydoc,
-      { autoConnect: true },
-    );
+
     const monacoBinding = new MonacoBinding(
       yText,
       editorRef.current.getModel(),
       new Set([editorRef.current]),
-      provider.awareness,
     );
   };
+
+  useEffect(() => {
+    if (username) {
+      const provider = new SocketIOProvider(
+        "http://localhost:3000",
+        "monaco",
+        ydoc,
+        { autoConnect: true },
+      );
+
+      provider.awareness.setLocalStateField("user", { username });
+
+      const states = Array.from(provider.awareness.getStates().values());
+      setUsers(
+        states
+          .filter((state) => state.user && state.user.username)
+          .map((state) => state.user),
+      );
+
+      provider.awareness.on("change", () => {
+        const states = Array.from(provider.awareness.getStates().values());
+        setUsers(
+          states
+            .filter((state) => state.user && state.user.username)
+            .map((state) => state.user),
+        );
+      });
+
+      function handleBeforeUnload() {
+        provider.awareness.setLocalStateField("user", null);
+      }
+
+      window.addEventListener("beforeunload", handleBeforeUnload);
+
+      return () => {
+        provider.disconnect();
+        window.removeEventListener("beforeunload", handleBeforeUnload);
+      };
+    }
+  }, [username]);
 
   if (!username) {
     const handleJoin = (e) => {
@@ -61,7 +96,21 @@ function App() {
 
   return (
     <main className="h-screen w-full bg-black flex gap-2 p-2">
-      <aside className="h-full w-1/4 bg-gray-900 rounded-lg"></aside>
+      <aside className="h-full w-1/4 bg-gray-900 rounded-lg">
+        <h2 className="text-2xl text-gray-300 uppercase p-4 font-black">
+          Users
+        </h2>
+        <ul className="flex flex-col gap-1">
+          {users.map((user, index) => (
+            <li
+              key={index}
+              className="text-md p-1 text-center bg-gray-400 text-black rounded-2xl"
+            >
+              {user.username}
+            </li>
+          ))}
+        </ul>
+      </aside>
       <section className="w-3/4 bg-neutral-800 rounded-lg">
         <Editor
           height="100%"
@@ -102,8 +151,32 @@ on editor onMount ={handlemnt}
 
 40:00 complete
 
-seEffect() eidtorRef.current in dep array
+seEffect() username in dep array
 
+if(username)
+provider and monaco binding code here
 
+create user useState 
+
+inside provider
+provdr.awrnss.setLocalStateFeild("user":{username})
+
+const states = Array.from(pvdr.awrnss.getStates().values())
+ setUsers(states.filter(state=> state.user&& state.user.username).map(state => state.user.username ))
+  })
+
+,,,,,,,,,,,,.on("change",()=>{
+  const states = Array.from(pvdr.awrnss.getStates().values())
+  setUsers(states.filter(state=> state.user&& state.user.username).map(state => state.user.username ))
+  })
+
+  function handleBeforeUnload(){
+  prvdr.awrnss.setLoaclStatfeild("user":null)}
+
+  window.addEventListener("beforeUnload", handlebeforeUnload)
+
+  returen()=>{
+    provider.disconnect()
+    window.removeEventListener("beforeunload", handleBeforeUnload)}
 
  */
