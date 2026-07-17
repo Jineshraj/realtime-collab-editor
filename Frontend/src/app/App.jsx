@@ -73,19 +73,17 @@ function App() {
     };
 
     return (
-      <main className="h-screen w-full bg-black flex gap-2 p-2 justify-center items-center">
-        <div className="flex flex-col gap-4 bg-gray-300 rounded-4xl p-5">
-          <h1 className="text-gray-900 text-2xl uppercase font-bold">
-            Please Enter your Username
-          </h1>
-          <form className="flex gap-5" onSubmit={handleJoin}>
+      <main className="h-screen w-full app-shell">
+        <div className="login-shell">
+          <h1 className="login-title">Please Enter your Username</h1>
+          <form className="form-row" onSubmit={handleJoin}>
             <input
-              className="grow border-2 rounded-md p-0.5"
+              className="grow input-field"
               type="text"
               placeholder="username"
               name="username"
             ></input>
-            <button className="bg-gray-900 text-amber-50 uppercase p-2 px-4 rounded-xl cursor-pointer">
+            <button className="btn btn-primary" type="submit">
               Join
             </button>
           </form>
@@ -95,32 +93,32 @@ function App() {
   }
 
   return (
-    <main className="h-screen w-full bg-black flex gap-2 p-2">
-      <aside className="h-full w-1/4 bg-gray-900 rounded-lg">
-        <h2 className="text-2xl text-gray-300 uppercase p-4 font-black">
-          Users
-        </h2>
-        <ul className="flex flex-col gap-1">
-          {users.map((user, index) => (
-            <li
-              key={index}
-              className="text-md p-1 text-center bg-gray-400 text-black rounded-2xl"
-            >
-              {user.username}
-            </li>
-          ))}
-        </ul>
-      </aside>
-      <section className="w-3/4 bg-neutral-800 rounded-lg">
-        <Editor
-          height="100%"
-          defaultLanguage="javascript"
-          defaultValue="// Type your code here"
-          theme="vs-dark"
-          className="pt-2"
-          onMount={handleMount}
-        ></Editor>
-      </section>
+    <main className="h-screen w-full app-shell">
+      <div className="app-grid">
+        <aside className="panel">
+          <header>
+            <h2>Users</h2>
+            <p className="user-count">{users.length} online</p>
+          </header>
+          <ul className="panel-list">
+            {users.map((user, index) => (
+              <li key={index} className="user-item">
+                <span>{user.username}</span>
+              </li>
+            ))}
+          </ul>
+        </aside>
+        <section className="panel editor-panel">
+          <Editor
+            height="100%"
+            defaultLanguage="javascript"
+            defaultValue="// Type your code here"
+            theme="vs-dark"
+            className="pt-2"
+            onMount={handleMount}
+          ></Editor>
+        </section>
+      </div>
     </main>
   );
 }
