@@ -1,0 +1,2678 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="studio">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bench — Hybrid AI Mock Coding Interview Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    /* =========================================================================
+       OKLCH DESIGN SYSTEM — Studio Dark (default) & Paper Light
+       ========================================================================= */
+    :root, [data-theme="studio"] {
+      --bg: oklch(16.5% 0.008 60);
+      --surface: oklch(20% 0.008 60);
+      --surface-subtle: oklch(23% 0.009 60);
+      --border: oklch(28.5% 0.009 60);
+      --border-strong: oklch(36% 0.01 60);
+      --ink: oklch(92% 0.01 75);
+      --ink-muted: oklch(68% 0.01 70);
+      --ink-faint: oklch(52% 0.009 65);
+      --accent: oklch(65% 0.17 34);
+      --accent-hover: oklch(69% 0.17 34);
+      --accent-ink: oklch(98% 0.005 70);
+      --ok: oklch(70% 0.12 152);
+      --warn: oklch(76% 0.13 78);
+      --err: oklch(64% 0.17 26);
+      --backdrop: oklch(10% 0.005 60 / 0.68);
+    }
+
+    [data-theme="paper"] {
+      --bg: oklch(96.5% 0.008 75);
+      --surface: oklch(99% 0.005 75);
+      --surface-subtle: oklch(93.5% 0.01 75);
+      --border: oklch(86% 0.012 72);
+      --border-strong: oklch(74% 0.014 70);
+      --ink: oklch(19% 0.01 60);
+      --ink-muted: oklch(44% 0.01 60);
+      --ink-faint: oklch(58% 0.009 60);
+      --accent: oklch(55% 0.18 32);
+      --accent-hover: oklch(50% 0.18 32);
+      --accent-ink: oklch(98% 0.005 70);
+      --ok: oklch(48% 0.13 152);
+      --warn: oklch(58% 0.14 72);
+      --err: oklch(52% 0.18 25);
+      --backdrop: oklch(19% 0.01 60 / 0.42);
+    }
+
+    :root {
+      --font-display: 'Instrument Sans', system-ui, -apple-system, sans-serif;
+      --font-sans: 'Instrument Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+      --r-ctrl: 4px;
+      --r-dialog: 6px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+
+    .hidden { display: none !important; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+
+    /* =========================================================================
+       CONTROLS & TYPOGRAPHY
+       ========================================================================= */
+    button {
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      color: inherit;
+      background: none;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease), color 0.14s var(--ease), opacity 0.14s var(--ease);
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      color: var(--accent-ink);
+      padding: 7px 14px;
+      border-radius: var(--r-ctrl);
+      border: 1px solid var(--accent);
+    }
+    .btn-accent:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-surface {
+      background: var(--surface);
+      color: var(--ink);
+      padding: 6px 11px;
+      border-radius: var(--r-ctrl);
+      border: 1px solid var(--border);
+    }
+    .btn-surface:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .btn-quiet {
+      color: var(--ink-muted);
+      padding: 5px 8px;
+      border-radius: var(--r-ctrl);
+    }
+    .btn-quiet:hover:not(:disabled) {
+      color: var(--ink);
+      background: var(--surface-subtle);
+    }
+
+    .btn-danger {
+      color: var(--err);
+      padding: 6px 10px;
+      border-radius: var(--r-ctrl);
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .btn-danger:hover:not(:disabled) {
+      border-color: var(--err);
+      background: var(--surface-subtle);
+    }
+
+    select, input[type="text"], input[type="password"] {
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      color: var(--ink);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--r-ctrl);
+      padding: 6px 9px;
+      outline: none;
+    }
+    select:focus, input[type="text"]:focus, input[type="password"]:focus {
+      border-color: var(--border-strong);
+    }
+
+    .kbd {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      opacity: 0.85;
+    }
+    .btn-accent .kbd { color: var(--accent-ink); opacity: 0.82; }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+      background: var(--ink-faint);
+    }
+    .status-dot.ok { background: var(--ok); }
+    .status-dot.warn { background: var(--warn); }
+    .status-dot.err { background: var(--err); }
+
+    /* =========================================================================
+       VIEW 1: WORKBENCH LOBBY (Asymmetric 60% / 40% Split)
+       ========================================================================= */
+    #lobby-view {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .lobby-header {
+      height: 48px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .header-left, .header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .wordmark {
+      font-family: var(--font-display);
+      font-size: 16.5px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+    }
+
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 48px;
+    }
+    .nav-tab {
+      height: 48px;
+      padding: 0 10px;
+      font-size: 13px;
+      color: var(--ink-muted);
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+    }
+    .nav-tab:hover { color: var(--ink); }
+    .nav-tab.active {
+      color: var(--ink);
+      border-bottom-color: var(--ink);
+    }
+
+    .lobby-split {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 60% 40%;
+      min-height: calc(100vh - 48px);
+    }
+    @media (max-width: 900px) {
+      .lobby-split { grid-template-columns: 1fr; }
+    }
+
+    .lobby-index {
+      padding: 32px 36px;
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+    }
+
+    .index-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .index-head h1 {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+    }
+
+    .filter-tabs {
+      display: flex;
+      gap: 14px;
+    }
+    .filter-tab {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      padding: 2px 0;
+      border-bottom: 1.5px solid transparent;
+    }
+    .filter-tab:hover { color: var(--ink); }
+    .filter-tab.active {
+      color: var(--ink);
+      border-bottom-color: var(--accent);
+    }
+
+    .problem-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .problem-row {
+      display: grid;
+      grid-template-columns: 36px 1fr 74px 68px;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 10px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background-color 0.12s var(--ease);
+    }
+    .problem-row:hover { background: var(--surface); }
+    .problem-row.selected { background: var(--surface-subtle); }
+
+    .row-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-faint);
+    }
+    .row-title {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+    .row-mode {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+    .row-diff {
+      font-size: 12px;
+      text-align: right;
+      color: var(--ink-muted);
+    }
+    .row-diff.hard { color: var(--err); }
+
+    .lobby-inspector {
+      padding: 32px 36px;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .inspector-title {
+      font-family: var(--font-display);
+      font-size: 21px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      line-height: 1.25;
+      margin-bottom: 10px;
+    }
+    .inspector-summary {
+      color: var(--ink-muted);
+      font-size: 13.5px;
+      line-height: 1.6;
+      max-width: 54ch;
+      margin-bottom: 20px;
+    }
+
+    .rule-block {
+      padding: 12px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      line-height: 1.55;
+      margin-bottom: 22px;
+    }
+
+    .config-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .config-label {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+    .inline-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: var(--r-ctrl);
+      overflow: hidden;
+    }
+    .inline-toggle button {
+      padding: 5px 12px;
+      font-size: 12px;
+      color: var(--ink-muted);
+      background: var(--bg);
+      border-radius: 0;
+    }
+    .inline-toggle button + button {
+      border-left: 1px solid var(--border);
+    }
+    .inline-toggle button.active {
+      background: var(--surface-subtle);
+      color: var(--ink);
+    }
+
+    /* History Panel */
+    #lobby-history-panel {
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 32px 24px;
+    }
+    .history-row {
+      display: grid;
+      grid-template-columns: 1fr 80px 76px 130px 96px;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    @media (max-width: 680px) {
+      .history-row { grid-template-columns: 1fr 70px 88px; }
+      .history-hide-sm { display: none; }
+    }
+
+    /* =========================================================================
+       VIEW 2: 3-PANE CODING ARENA (100vh Edge-to-Edge)
+       ========================================================================= */
+    #arena-view {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .arena-topbar {
+      height: 44px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .arena-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .arena-problem-name {
+      font-weight: 500;
+      font-size: 13.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .arena-mode-label {
+      font-size: 12px;
+      color: var(--ink-muted);
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+    }
+
+    .arena-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .timer-readout {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 4px 9px;
+      border: 1px solid var(--border);
+      border-radius: var(--r-ctrl);
+      background: var(--bg);
+      color: var(--ink);
+    }
+    .timer-readout.warn { color: var(--warn); border-color: var(--warn); }
+    .timer-readout.err { color: var(--err); border-color: var(--err); }
+
+    .arena-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Left Pane: Problem Statement */
+    .pane-problem {
+      width: 31%;
+      min-width: 280px;
+      max-width: 460px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 20px 22px 32px;
+    }
+    .prose {
+      max-width: 66ch;
+      line-height: 1.62;
+    }
+    .prose h1 {
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      line-height: 1.28;
+      margin-bottom: 14px;
+    }
+    .prose h2 {
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      margin-top: 20px;
+      margin-bottom: 6px;
+    }
+    .prose p, .prose li {
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+    .prose ul { padding-left: 18px; }
+    .prose code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink);
+      background: var(--surface-subtle);
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+
+    .sample-box {
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--r-ctrl);
+      background: var(--bg);
+    }
+    .sample-box-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+    .sample-box-body {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .io-pre {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 6px 8px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Center Pane: Editor + Bottom Output Tray */
+    .pane-center {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    .editor-toolbar {
+      height: 36px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .frozen-strip {
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--ink);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .editor-wrap {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .gutter {
+      width: 46px;
+      flex-shrink: 0;
+      padding: 12px 10px 12px 0;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.65;
+      color: var(--ink-faint);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      user-select: none;
+      overflow: hidden;
+    }
+    #editor {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      border: none;
+      resize: none;
+      outline: none;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.65;
+      padding: 12px 14px;
+      tab-size: 2;
+      white-space: pre;
+      overflow: auto;
+    }
+    #editor:read-only { color: var(--ink-muted); }
+
+    /* Bottom Output Tray */
+    .output-tray {
+      height: 36%;
+      min-height: 170px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .tray-bar {
+      height: 34px;
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--border);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .underline-tabs {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      height: 100%;
+    }
+    .u-tab {
+      height: 100%;
+      font-size: 12px;
+      color: var(--ink-muted);
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      padding: 0 2px;
+    }
+    .u-tab:hover { color: var(--ink); }
+    .u-tab.active {
+      color: var(--ink);
+      border-bottom-color: var(--ink);
+    }
+
+    .tray-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+    }
+
+    .result-item {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .result-item:last-child { border-bottom: none; }
+    .result-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+    .result-diff {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    /* Right Collapsible Pane: Partner & Folder Sync */
+    .pane-partner {
+      width: 320px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .partner-head {
+      height: 36px;
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--border);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .partner-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .partner-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+
+    .quick-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .quick-row button {
+      font-size: 11.5px;
+      padding: 5px 8px;
+    }
+
+    .msg-entry {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--ink-muted);
+    }
+    .msg-entry:last-child { border-bottom: none; }
+    .msg-title {
+      font-weight: 500;
+      color: var(--ink);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+    .msg-entry code {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink);
+      background: var(--surface-subtle);
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+
+    .partner-composer {
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .composer-row {
+      display: flex;
+      gap: 6px;
+    }
+    .composer-row input { flex: 1; }
+    .privacy-note {
+      margin-top: 7px;
+      font-size: 11px;
+      color: var(--ink-faint);
+    }
+
+    /* Virtual Folder File Tree */
+    .file-tree {
+      margin-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 6px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      cursor: pointer;
+    }
+    .file-row:hover { color: var(--ink); background: var(--surface-subtle); }
+    .file-row.active { color: var(--ink); background: var(--surface-subtle); }
+
+    .file-viewer {
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--r-ctrl);
+      background: var(--bg);
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--ink);
+      max-height: 180px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+    .file-viewer-edit {
+      width: 100%;
+      min-height: 120px;
+      margin-top: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: var(--r-ctrl);
+      padding: 8px;
+      resize: vertical;
+    }
+
+    .conflict-box {
+      margin-top: 10px;
+      padding: 10px;
+      border: 1px solid var(--warn);
+      border-radius: var(--r-ctrl);
+      background: var(--bg);
+      font-size: 12px;
+    }
+
+    /* Bottom Status Bar (28px) */
+    .status-bar {
+      height: 28px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      position: relative;
+    }
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .sim-popover {
+      position: absolute;
+      bottom: 32px;
+      right: 12px;
+      width: 248px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--r-dialog);
+      padding: 6px;
+      z-index: 40;
+    }
+    .sim-group-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-faint);
+      padding: 6px 8px 4px;
+    }
+    .sim-popover button {
+      width: 100%;
+      justify-content: flex-start;
+      padding: 6px 8px;
+      font-size: 12px;
+      color: var(--ink-muted);
+      border-radius: 3px;
+    }
+    .sim-popover button:hover {
+      background: var(--surface-subtle);
+      color: var(--ink);
+    }
+
+    /* =========================================================================
+       DIALOGS & TOASTS
+       ========================================================================= */
+    .dialog-backdrop {
+      position: fixed;
+      inset: 0;
+      background: var(--backdrop);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      padding: 16px;
+    }
+    .dialog {
+      width: 100%;
+      max-width: 540px;
+      max-height: 88vh;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--r-dialog);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .dialog.wide { max-width: 680px; }
+    .dialog-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .dialog-head h2 {
+      font-family: var(--font-display);
+      font-size: 16.5px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .dialog-body {
+      padding: 18px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .dialog-foot {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      margin-bottom: 5px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+    }
+    .check-row:last-child { border-bottom: none; }
+
+    .toast-host {
+      position: fixed;
+      bottom: 38px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .toast {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: var(--ink);
+      padding: 7px 14px;
+      border-radius: var(--r-ctrl);
+      font-size: 12px;
+      opacity: 1;
+      transition: opacity 0.2s var(--ease);
+    }
+
+    /* Shared workbench controls */
+    .start-round { width: 100%; padding: 9px 14px; font-size: 13px; }
+    .inline-row { display: flex; align-items: center; gap: 10px; }
+    .filename { font-size: 12px; }
+    .small-muted { font-size: 11.5px; color: var(--ink-muted); }
+    .reset-controls { display: flex; align-items: center; gap: 6px; }
+    .reset-button { font-size: 11.5px; }
+    .open-review { padding: 3px 8px; font-size: 11.5px; }
+    .drawer-close { padding: 4px; }
+    .quota-line { padding: 6px 12px; border-bottom: 1px solid var(--border); font-size: 11.5px; color: var(--ink-muted); }
+    .sim-button { padding: 2px 6px; font-size: 11.5px; }
+    .sync-group { border-top: 1px solid var(--border); margin-top: 4px; }
+    .provider-select { width: 100%; }
+    .dialog-actions { display: flex; gap: 8px; }
+    .review-content { max-width: 66ch; }
+    .demo-badge, .demo-note, .submission-label { color: var(--ink-muted); font-size: 12px; }
+    .demo-note { margin: 12px 0; line-height: 1.5; }
+    .copy-input { padding: 2px 6px; font-size: 11px; }
+    #set-fields { max-width: 48ch; margin: 12px 0; line-height: 1.5; overflow-wrap: anywhere; }
+    #debrief-content summary { cursor: pointer; margin: 16px 0 8px; }
+    #debrief-content pre { max-height: 32vh; overflow: auto; }
+
+    @media (max-width: 1190px) {
+      #btn-tray-debrief { display: none; }
+      .tray-bar { flex-wrap: wrap; height: auto; min-height: 34px; gap: 4px; padding-block: 5px; }
+      .tray-bar .u-tab { min-height: 24px; }
+    }
+    @media (max-width: 1000px) {
+      .arena-topbar { flex-wrap: wrap; height: auto; padding: 6px 12px; gap: 5px; }
+      .arena-title-group { width: 100%; }
+      .arena-controls { width: 100%; flex-wrap: wrap; gap: 6px; }
+      .arena-controls .kbd { display: none; }
+      .arena-body { flex-direction: column; overflow-y: auto; }
+      .pane-problem, .pane-partner {
+        width: 100%; min-width: 0; max-width: none; flex: none;
+        border: 0; border-bottom: 1px solid var(--border);
+      }
+      .pane-problem { max-height: 38vh; min-height: 170px; }
+      .pane-center { flex: none; height: max(520px, 78vh); }
+      .pane-partner { height: max(340px, 62vh); }
+      .output-tray { min-height: 190px; }
+    }
+    @media (max-width: 590px) {
+      .lobby-header, .dialog-foot { flex-wrap: wrap; height: auto; padding: 6px 10px; }
+      .demo-badge, #sb-room, #sb-rev, #editor-lock-label { display: none; }
+      .header-left, .header-right, .status-group { gap: 6px; }
+      .nav-tab { padding-inline: 5px; }
+      .lobby-index, .lobby-inspector, #lobby-history-panel { padding: 18px 14px; }
+      .problem-row { grid-template-columns: 22px minmax(0,1fr) 48px 56px; gap: 5px; padding-inline: 2px; }
+      .config-row, .frozen-strip { flex-wrap: wrap; }
+      .status-bar { padding-inline: 6px; font-size: 10px; }
+      .arena-controls button, .arena-controls select { padding: 5px 7px; }
+      .sample-box-body { grid-template-columns: 1fr; }
+      .sim-popover { max-height: 65vh; overflow-y: auto; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+
+  <!-- =========================================================================
+       VIEW 1: WORKBENCH LOBBY
+       ========================================================================= -->
+  <div id="lobby-view">
+    <header aria-label="Lobby" class="lobby-header">
+      <div class="header-left">
+        <span class="wordmark">Bench</span> <span class="demo-badge">Local demo</span>
+        <nav class="nav-tabs" aria-label="Primary">
+          <button type="button" class="nav-tab active" id="nav-problems" onclick="setLobbyNav('problems')">Problems</button>
+          <button type="button" class="nav-tab" id="nav-history" onclick="setLobbyNav('history')">History (<span id="nav-history-count">0</span>)</button>
+        </nav>
+      </div>
+      <div class="header-right">
+        <button type="button" class="btn-quiet" onclick="openSettings()">Settings</button>
+        <button type="button" class="btn-surface" id="theme-btn-lobby" onclick="toggleTheme()">Paper</button>
+      </div>
+    </header>
+
+    <!-- Problems Split -->
+    <div class="lobby-split" id="lobby-problems-panel">
+      <section class="lobby-index">
+        <div class="index-head">
+          <h1>Interview rounds</h1>
+          <div class="filter-tabs" role="group" aria-label="Filter interview rounds">
+            <button type="button" class="filter-tab active" data-filter="all" onclick="setFilter('all')">All (5)</button>
+            <button type="button" class="filter-tab" data-filter="debug" onclick="setFilter('debug')">Debug (3)</button>
+            <button type="button" class="filter-tab" data-filter="classic" onclick="setFilter('classic')">Classic (2)</button>
+          </div>
+        </div>
+        <div id="problem-index-list"></div>
+      </section>
+
+      <aside aria-label="Round setup" class="lobby-inspector">
+        <div>
+          <h2 class="inspector-title" id="insp-title">Fix Sliding Window Rate Limiter</h2>
+          <p class="inspector-summary" id="insp-summary"></p>
+          <div class="rule-block" id="insp-rules"></div>
+
+          <div class="config-row">
+            <span class="config-label">Language</span>
+            <div class="inline-toggle" id="cfg-lang">
+              <button type="button" class="active" data-lang="javascript" onclick="setCfgLang('javascript')">JavaScript</button>
+              <button type="button" data-lang="python" onclick="setCfgLang('python')">Python preview</button>
+            </div>
+          </div>
+
+          <div class="config-row">
+            <span class="config-label">Duration</span>
+            <div class="inline-toggle" id="cfg-dur">
+              <button type="button" data-dur="30" onclick="setCfgDur(30)">30 min</button>
+              <button type="button" class="active" data-dur="45" onclick="setCfgDur(45)">45 min</button>
+            </div>
+          </div>
+        </div>
+        <p class="demo-note">JavaScript runs locally. Python, AI and folder sync are previews. All tests are bundled with this demo. Use only code you trust.</p>
+        <div>
+          <button type="button" class="start-round btn-accent" onclick="startRound()">Start round</button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- History Panel -->
+    <div id="lobby-history-panel" class="hidden">
+      <div class="index-head">
+        <h1>Completed rounds</h1>
+        <button type="button" class="btn-danger" onclick="clearLocalHistory()">Clear local history</button>
+      </div>
+      <div id="history-list"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       VIEW 2: 3-PANE CODING ARENA
+       ========================================================================= -->
+  <div id="arena-view" class="hidden">
+    <header aria-label="Interview" class="arena-topbar">
+      <div class="arena-title-group">
+        <button type="button" class="btn-quiet" onclick="returnToLobby()" aria-label="Back to lobby">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m15 18-6-6 6-6"/></svg>
+          Lobby
+        </button>
+        <span class="arena-problem-name" id="arena-title"></span>
+        <span class="arena-mode-label" id="arena-mode"></span>
+      </div>
+
+      <div class="arena-controls">
+        <select id="arena-lang" onchange="changeArenaLang(this.value)" aria-label="Language">
+          <option value="javascript">JavaScript</option>
+          <option value="python">Python preview</option>
+        </select>
+
+        <div class="timer-readout" id="arena-timer" aria-live="off">45:00</div>
+
+        <button type="button" class="btn-surface" id="btn-run" onclick="runSamples()">
+          Run <span class="kbd">⌘↵</span>
+        </button>
+        <button type="button" class="btn-accent" id="btn-submit" onclick="submitRound(false)">
+          Submit <span class="kbd">⌘⇧↵</span>
+        </button>
+
+        <button type="button" class="btn-surface" id="btn-partner-toggle" onclick="togglePartnerPane()">Partner</button>
+
+        <button type="button" class="btn-quiet" onclick="openSettings()" aria-label="Settings">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+
+        <button type="button" class="btn-quiet" id="theme-btn-arena" onclick="toggleTheme()">Paper</button>
+      </div>
+    </header>
+
+    <div class="arena-body">
+      <!-- Left Pane: Problem Statement -->
+      <aside aria-label="Problem statement" class="pane-problem">
+        <article class="prose" id="problem-statement"></article>
+      </aside>
+
+      <!-- Center Pane: Code Editor + Bottom Output Tray -->
+      <div class="pane-center">
+        <div class="editor-toolbar">
+          <div class="inline-row">
+            <span class="filename mono" id="editor-filename">02-workspace/solution.js</span>
+            <span id="editor-lock-label" class="small-muted hidden">Read-only (frozen)</span>
+          </div>
+          <div class="reset-controls">
+            <button type="button" class="reset-button btn-quiet" id="btn-reset" onclick="resetStarter()">Reset</button>
+          </div>
+        </div>
+
+        <div class="frozen-strip hidden" id="frozen-strip">
+          <span id="freeze-message" role="status">Grading pending…</span>
+          <button type="button" id="btn-frozen-debrief" class="open-review btn-surface hidden" onclick="openDebrief()">Open debrief</button>
+        </div>
+
+        <div class="editor-wrap">
+          <div class="gutter" id="gutter">1</div>
+          <textarea id="editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Code editor"></textarea>
+        </div>
+
+        <section class="output-tray">
+          <div class="tray-bar">
+            <div class="underline-tabs">
+              <button type="button" class="u-tab active" data-tab="samples" onclick="setOutputTab('samples')">Sample tests</button>
+              <button type="button" class="u-tab" data-tab="console" onclick="setOutputTab('console')">Console</button>
+              <button type="button" class="u-tab hidden" id="tab-submission" data-tab="submission" onclick="setOutputTab('submission')">Submission</button>
+            </div>
+            <div class="inline-row">
+              <span class="small-muted mono" id="tray-status">Ready</span>
+              <button type="button" class="open-review btn-surface hidden" id="btn-tray-debrief" onclick="openDebrief()">Open debrief</button>
+            </div>
+          </div>
+          <div class="tray-body" id="tray-body"></div>
+        </section>
+      </div>
+
+      <!-- Right Pane: Partner & Folder Sync (Hidden in Classic Mode) -->
+      <aside aria-label="Interview partner" class="pane-partner hidden" id="pane-partner">
+        <div class="partner-head">
+          <div class="underline-tabs">
+            <button type="button" class="u-tab active" data-ptab="partner" onclick="setPartnerTab('partner')">Partner</button>
+            <button type="button" class="u-tab" data-ptab="sync" onclick="setPartnerTab('sync')">Folder sync</button>
+          </div>
+          <button type="button" class="drawer-close btn-quiet" onclick="togglePartnerPane()" aria-label="Close partner drawer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Partner Tab -->
+        <div class="partner-body" id="ptab-partner">
+          <div class="quick-row">
+            <button type="button" class="btn-surface" onclick="askPartner('hint')">Give a hint</button>
+            <button type="button" class="btn-surface" onclick="askPartner('explain')">Explain failure</button>
+            <button type="button" class="btn-surface" onclick="askPartner('complexity')">Check complexity</button>
+          </div>
+          <div class="quota-line mono" id="partner-quota"></div>
+          <div class="partner-scroll" id="partner-messages"></div>
+          <div class="partner-composer">
+            <div class="composer-row">
+              <input type="text" aria-label="Ask the partner" id="partner-input" placeholder="Ask about a failing sample..." onkeydown="if(event.key==='Enter') sendPartnerInput()">
+              <button type="button" class="btn-surface" onclick="sendPartnerInput()">Send</button>
+            </div>
+            <div class="privacy-note">Demo replies are scripted. No prompts are sent.</div>
+          </div>
+        </div>
+
+        <!-- Folder Sync Tab -->
+        <div class="partner-body hidden" id="ptab-sync">
+          <div class="partner-scroll" id="sync-body"></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Status Bar (28px) -->
+    <footer class="status-bar">
+      <div class="status-group">
+        <span class="mono" id="sb-room">rm-0000</span>
+        <span class="mono" id="sb-rev">rev 1</span>
+        <span id="sb-sync">Folder not connected</span>
+        <span id="sb-ai">Free tier</span>
+      </div>
+      <div class="status-group">
+        <button type="button" class="sim-button btn-quiet" onclick="toggleSimPopover()" id="btn-sim">Simulate</button>
+      </div>
+
+      <!-- Discreet Upward Simulate Popover -->
+      <div class="sim-popover hidden" id="sim-popover">
+        <div class="sim-group-label">Sandbox states</div>
+        <button type="button" onclick="simSandbox('warming_up')">Cold start (warming_up)</button>
+        <button type="button" onclick="simSandbox('queued')">Queue busy (503 retry)</button>
+        <button type="button" onclick="simSandbox('timeout')">Timeout (2s cap)</button>
+        <button type="button" onclick="simSandbox('compile_error')">Compile error</button>
+        <button type="button" onclick="simSandbox('unavailable')">Sandbox unavailable</button>
+        <div class="sync-group sim-group-label">Sync &amp; lifecycle</div>
+        <button type="button" onclick="simAgentMerge()">Agent clean 3-way merge</button>
+        <button type="button" onclick="simAgentConflict()">Agent 409 conflict</button>
+        <button type="button" onclick="simLeaseTakeover()">Sync lease takeover</button>
+        <button type="button" onclick="simAgentDebrief()">Agent writes debrief.md</button>
+        <button type="button" onclick="simTimerExpiry()">Trigger timer expiry (00:00)</button>
+      </div>
+    </footer>
+  </div>
+  </main>
+
+  <!-- =========================================================================
+       DIALOG 1: AI & STORAGE SETTINGS
+       ========================================================================= -->
+  <div class="dialog-backdrop hidden" id="settings-dialog" onclick="if(event.target===this) closeSettings()">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="settings-heading">
+      <div class="dialog-head">
+        <h2 id="settings-heading">AI &amp; storage settings</h2>
+        <button type="button" class="btn-quiet" onclick="closeSettings()" aria-label="Close">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <div class="field">
+          <label for="set-provider">Provider preview</label>
+          <select class="provider-select" id="set-provider" onchange="renderSettingsFields()">
+            <option value="free">Built-in free tier (Groq / Gemini)</option>
+            <option value="gemini">Gemini (BYOK)</option>
+            <option value="groq">Groq (BYOK)</option>
+            <option value="openai">OpenAI (BYOK)</option>
+            <option value="anthropic">Anthropic (BYOK)</option>
+            <option value="openrouter">OpenRouter (BYOK)</option>
+            <option value="ollama">Local Ollama (Direct browser)</option>
+          </select>
+        </div>
+        <div id="set-fields"></div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn-danger" onclick="clearSavedSettings()">Forget saved settings</button>
+        <div class="dialog-actions">
+          <button type="button" class="btn-surface" onclick="closeSettings()">Cancel</button>
+          <button type="button" class="btn-accent" onclick="saveSettings()">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       DIALOG 2: POST-ROUND DEBRIEF
+       ========================================================================= -->
+  <div class="dialog-backdrop hidden" id="debrief-dialog" onclick="if(event.target===this) closeDebrief()">
+    <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="debrief-heading">
+      <div class="dialog-head">
+        <h2 id="debrief-heading">Post-round debrief</h2>
+        <button type="button" class="btn-quiet" onclick="closeDebrief()" aria-label="Close">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <div class="review-content prose" id="debrief-content"></div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn-surface" onclick="exportDebriefMd()">Export Markdown</button>
+        <button type="button" class="btn-accent" onclick="closeDebrief()">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-host" id="toast-host"></div>
+
+  <script>
+    /* =========================================================================
+       5 DEMO PROBLEMS (Master Plan v7.3)
+       Practice fixtures are visible in this file. Production grading requires a server.
+       ========================================================================= */
+    const PROBLEMS = [
+      {
+        num: '01',
+        id: 'rate-limiter-bug',
+        title: 'Fix Sliding Window Rate Limiter',
+        mode: 'debug',
+        difficulty: 'Medium',
+        summary: 'Working stdin parser with two injected bugs: an off-by-one admission limit and an incorrect boundary expiration check at t - W.',
+        description: 'Implement a sliding-window rate limiter allowing at most <code>K</code> requests in any <code>W</code>-millisecond window. A request arriving at timestamp <code>t</code> expires any prior request at timestamp <code>&lt;= t - W</code>. The starter code parses input correctly but fails under request caps and exact window boundaries.',
+        inputFormat: 'Line 1: two integers <code>K W</code> (max requests, window in ms). Line 2: space-separated non-decreasing integer timestamps <code>t_1 ... t_n</code>.',
+        outputFormat: 'One line of <code>n</code> space-separated booleans (<code>true</code> or <code>false</code>).',
+        constraints: ['1 <= K <= 10,000', '1 <= W <= 1,000,000', '1 <= n <= 100,000', 'Timestamps are non-decreasing integers'],
+        starter: {
+          javascript: `const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst [K, W] = lines[0].trim().split(/\\s+/).map(Number);\nconst timestamps = lines[1] ? lines[1].trim().split(/\\s+/).map(Number) : [];\n\nconst q = [];\nconst out = [];\nfor (const t of timestamps) {\n  // Bug 1 (boundary): uses < instead of <=\n  while (q.length > 0 && q[0] < t - W) {\n    q.shift();\n  }\n  // Bug 2 (limit): uses <= K instead of < K\n  if (q.length <= K) {\n    q.push(t);\n    out.push('true');\n  } else {\n    out.push('false');\n  }\n}\nconsole.log(out.join(' '));`,
+          python: `import sys\nfrom collections import deque\n\nlines = sys.stdin.read().strip().splitlines()\nK, W = map(int, lines[0].split())\ntimestamps = list(map(int, lines[1].split())) if len(lines) > 1 else []\n\nq = deque()\nout = []\nfor t in timestamps:\n    while q and q[0] < t - W:\n        q.popleft()\n    if len(q) <= K:\n        q.append(t)\n        out.append("true")\n    else:\n        out.append("false")\nprint(" ".join(out))`
+        },
+        partial: {
+          javascript: `const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst [K, W] = lines[0].trim().split(/\\s+/).map(Number);\nconst timestamps = lines[1] ? lines[1].trim().split(/\\s+/).map(Number) : [];\n\nconst q = [];\nconst out = [];\nfor (const t of timestamps) {\n  // Still buggy on exact boundary (uses < instead of <=)\n  while (q.length > 0 && q[0] < t - W) {\n    q.shift();\n  }\n  if (q.length < K) {\n    q.push(t);\n    out.push('true');\n  } else {\n    out.push('false');\n  }\n}\nconsole.log(out.join(' '));`,
+          python: `import sys\nfrom collections import deque\n\nlines = sys.stdin.read().strip().splitlines()\nK, W = map(int, lines[0].split())\ntimestamps = list(map(int, lines[1].split())) if len(lines) > 1 else []\n\nq = deque()\nout = []\nfor t in timestamps:\n    while q and q[0] < t - W:\n        q.popleft()\n    if len(q) < K:\n        q.append(t)\n        out.append("true")\n    else:\n        out.append("false")\nprint(" ".join(out))`
+        },
+        reference: {
+          javascript: `const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst [K, W] = lines[0].trim().split(/\\s+/).map(Number);\nconst timestamps = lines[1] ? lines[1].trim().split(/\\s+/).map(Number) : [];\n\nconst q = [];\nlet head = 0;\nconst out = [];\nfor (const t of timestamps) {\n  while (head < q.length && q[head] <= t - W) {\n    head++;\n  }\n  if (q.length - head < K) {\n    q.push(t);\n    out.push('true');\n  } else {\n    out.push('false');\n  }\n}\nconsole.log(out.join(' '));`,
+          python: `import sys\nfrom collections import deque\n\nlines = sys.stdin.read().strip().splitlines()\nK, W = map(int, lines[0].split())\ntimestamps = list(map(int, lines[1].split())) if len(lines) > 1 else []\n\nq = deque()\nout = []\nfor t in timestamps:\n    while q and q[0] <= t - W:\n        q.popleft()\n    if len(q) < K:\n        q.append(t)\n        out.append("true")\n    else:\n        out.append("false")\nprint(" ".join(out))`
+        },
+        tests: [
+          { id: 'tc-sample-1', input: '3 1000\n100 200 300', expected: 'true true true', isHidden: false },
+          { id: 'tc-sample-limit', input: '2 1000\n100 150 200', expected: 'true true false', isHidden: false },
+          { id: 'tc-hidden-boundary', input: '2 1000\n100 100 1100 1100 2100 2100', expected: 'true true true true true true', isHidden: true },
+          { id: 'tc-hidden-burst', input: '3 500\n10 20 30 40 50 60 70 80', expected: 'true true true false false false false false', isHidden: true }
+        ],
+        checklist: [
+          { type: 'deterministic', linkedTestId: 'tc-hidden-boundary', label: 'Expires prior requests at exact boundary (<= t - W)' },
+          { type: 'deterministic', linkedTestId: 'tc-hidden-burst', label: 'Enforces request cap K under dense consecutive arrivals' },
+          { type: 'ai', label: 'Evicts expired timestamps in O(1) amortized time' }
+        ],
+        hints: {
+          hint: 'Trace `tc-sample-limit` when `q.length` equals `K`. Should a new request still be admitted when `q.length === K`?',
+          explain: 'In `tc-sample-limit`, the third request at `t = 200` is admitted because `q.length <= K` allows `K + 1` active entries. Change the admission check to `< K`, and verify whether timestamps equal to `t - W` should expire.',
+          complexity: 'Replacing `q.shift()` with a head index pointer avoids `O(K)` array re-indexing, bringing total runtime to `O(n)` with `O(K)` space.'
+        }
+      },
+      {
+        num: '02',
+        id: 'lru-cache-bug',
+        title: 'Repair LRU Cache Eviction',
+        mode: 'debug',
+        difficulty: 'Medium',
+        summary: 'Working command parser with two bugs: capacity eviction triggers one insert too late, and GET reads fail to refresh recency.',
+        description: 'Implement a Least Recently Used (LRU) cache with fixed <code>capacity</code>. Both <code>GET key</code> and <code>PUT key value</code> mark <code>key</code> as most recently used. When inserting a new key at full capacity, evict the least recently used key.',
+        inputFormat: 'Line 1: <code>capacity Q</code>. Next <code>Q</code> lines: <code>PUT key val</code> or <code>GET key</code>.',
+        outputFormat: 'One line per <code>GET</code> returning the integer value or <code>-1</code> if absent.',
+        constraints: ['1 <= capacity <= 2,000', '1 <= Q <= 20,000', 'Keys and values are integers'],
+        starter: {
+          javascript: `const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst [cap] = lines[0].trim().split(/\\s+/).map(Number);\nconst cache = new Map();\nconst out = [];\n\nfor (let i = 1; i < lines.length; i++) {\n  const parts = lines[i].trim().split(/\\s+/);\n  if (parts[0] === 'GET') {\n    const k = parts[1];\n    // Bug 1 (recency): returns value without refreshing key order\n    out.push(cache.has(k) ? String(cache.get(k)) : '-1');\n  } else {\n    const k = parts[1], v = Number(parts[2]);\n    if (cache.has(k)) cache.delete(k);\n    cache.set(k, v);\n    // Bug 2 (eviction): checks > cap + 1 instead of > cap\n    if (cache.size > cap + 1) {\n      const oldest = cache.keys().next().value;\n      cache.delete(oldest);\n    }\n  }\n}\nconsole.log(out.join('\\n'));`,
+          python: `import sys\nfrom collections import OrderedDict\n\nlines = sys.stdin.read().strip().splitlines()\ncap = int(lines[0].split()[0])\ncache = OrderedDict()\nout = []\nfor line in lines[1:]:\n    p = line.split()\n    if p[0] == "GET":\n        out.append(str(cache[p[1]]) if p[1] in cache else "-1")\n    else:\n        k, v = p[1], int(p[2])\n        if k in cache: del cache[k]\n        cache[k] = v\n        if len(cache) > cap + 1:\n            cache.popitem(last=False)\nprint("\\n".join(out))`
+        },
+        partial: {
+          javascript: `const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst [cap] = lines[0].trim().split(/\\s+/).map(Number);\nconst cache = new Map();\nconst out = [];\n\nfor (let i = 1; i < lines.length; i++) {\n  const parts = lines[i].trim().split(/\\s+/);\n  if (parts[0] === 'GET') {\n    const k = parts[1];\n    // Still buggy: GET does not refresh recency\n    out.push(cache.has(k) ? String(cache.get(k)) : '-1');\n  } else {\n    const k = parts[1], v = Number(parts[2]);\n    if (cache.has(k)) cache.delete(k);\n    cache.set(k, v);\n    if (cache.size > cap) {\n      const oldest = cache.keys().next().value;\n      cache.delete(oldest);\n    }\n  }\n}\nconsole.log(out.join('\\n'));`,
+          python: `import sys\nfrom collections import OrderedDict\n\nlines = sys.stdin.read().strip().splitlines()\ncap = int(lines[0].split()[0])\ncache = OrderedDict()\nout = []\nfor line in lines[1:]:\n    p = line.split()\n    if p[0] == "GET":\n        out.append(str(cache[p[1]]) if p[1] in cache else "-1")\n    else:\n        k, v = p[1], int(p[2])\n        if k in cache: del cache[k]\n        cache[k] = v\n        if len(cache) > cap:\n            cache.popitem(last=False)\nprint("\\n".join(out))`
+        },
+        reference: {
+          javascript: `const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst [cap] = lines[0].trim().split(/\\s+/).map(Number);\nconst cache = new Map();\nconst out = [];\n\nfor (let i = 1; i < lines.length; i++) {\n  const parts = lines[i].trim().split(/\\s+/);\n  if (parts[0] === 'GET') {\n    const k = parts[1];\n    if (!cache.has(k)) {\n      out.push('-1');\n    } else {\n      const v = cache.get(k);\n      cache.delete(k);\n      cache.set(k, v);\n      out.push(String(v));\n    }\n  } else {\n    const k = parts[1], v = Number(parts[2]);\n    if (cache.has(k)) cache.delete(k);\n    cache.set(k, v);\n    if (cache.size > cap) {\n      const oldest = cache.keys().next().value;\n      cache.delete(oldest);\n    }\n  }\n}\nconsole.log(out.join('\\n'));`,
+          python: `import sys\nfrom collections import OrderedDict\n\nlines = sys.stdin.read().strip().splitlines()\ncap = int(lines[0].split()[0])\ncache = OrderedDict()\nout = []\nfor line in lines[1:]:\n    p = line.split()\n    if p[0] == "GET":\n        if p[1] not in cache:\n            out.append("-1")\n        else:\n            cache.move_to_end(p[1])\n            out.append(str(cache[p[1]]))\n    else:\n        k, v = p[1], int(p[2])\n        if k in cache: del cache[k]\n        cache[k] = v\n        if len(cache) > cap:\n            cache.popitem(last=False)\nprint("\\n".join(out))`
+        },
+        tests: [
+          { id: 'tc-lru-sample-1', input: '2 4\nPUT 1 10\nPUT 2 20\nPUT 3 30\nGET 1', expected: '-1', isHidden: false },
+          { id: 'tc-lru-hidden-recency', input: '2 6\nPUT 1 10\nPUT 2 20\nGET 1\nPUT 3 30\nGET 2\nGET 1', expected: '10\n-1\n10', isHidden: true }
+        ],
+        checklist: [
+          { type: 'deterministic', linkedTestId: 'tc-lru-hidden-recency', label: 'Refreshes key recency on GET before evicting least recently used' },
+          { type: 'ai', label: 'Maintains O(1) GET and PUT using Map insertion order or doubly-linked list' }
+        ],
+        hints: {
+          hint: 'Check the capacity threshold in `PUT`, and trace what happens to key `1` after `GET 1` when `PUT 3 30` triggers an eviction.',
+          explain: 'In `tc-lru-sample-1`, `cache.size > cap + 1` lets 3 keys live in a capacity-2 cache. Also remember that a `GET` hit must delete and re-insert the key so it becomes the most recently used.',
+          complexity: 'JavaScript `Map` preserves insertion order with `O(1)` average time for `get`, `set`, `delete`, and `keys().next()`.'
+        }
+      },
+      {
+        num: '03',
+        id: 'cron-next-run-bug',
+        title: 'Fix Cron Next-Run Scheduler',
+        mode: 'debug',
+        difficulty: 'Hard',
+        summary: 'Minute-step cron calculator fails on hour rollover when next minute reaches 60 and prints 24:00 instead of wrapping to 00:00.',
+        description: 'Given a 24-hour clock time <code>HH MM</code> and a minute interval <code>step</code> (dividing 60), compute the next scheduled run strictly after <code>HH:MM</code>. Valid minutes are <code>0, step, 2*step, ... &lt; 60</code>. Format output as <code>HH:MM</code> with zero padding, wrapping <code>24:00</code> to <code>00:00</code>.',
+        inputFormat: 'Line 1: integer <code>T</code>. Next <code>T</code> lines: <code>HH MM step</code>.',
+        outputFormat: 'One line per test case formatted as <code>HH:MM</code>.',
+        constraints: ['1 <= T <= 5,000', '0 <= HH <= 23', '0 <= MM <= 59', 'step in {1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30}'],
+        starter: {
+          javascript: `const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst T = Number(lines[0]);\nconst out = [];\n\nfor (let i = 1; i <= T; i++) {\n  let [h, m, step] = lines[i].trim().split(/\\s+/).map(Number);\n  // Bug 1 (step rollover): does not carry minute === 60 into hour\n  let nextM = (Math.floor(m / step) + 1) * step;\n  let nextH = h;\n  const hh = String(nextH).padStart(2, '0');\n  const mm = String(nextM).padStart(2, '0');\n  out.push(hh + ':' + mm);\n}\nconsole.log(out.join('\\n'));`,
+          python: `import sys\nlines = sys.stdin.read().strip().splitlines()\nT = int(lines[0])\nout = []\nfor i in range(1, T + 1):\n    h, m, step = map(int, lines[i].split())\n    next_m = ((m // step) + 1) * step\n    out.append(f"{h:02d}:{next_m:02d}")\nprint("\\n".join(out))`
+        },
+        partial: {
+          javascript: `const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst T = Number(lines[0]);\nconst out = [];\n\nfor (let i = 1; i <= T; i++) {\n  let [h, m, step] = lines[i].trim().split(/\\s+/).map(Number);\n  let nextM = (Math.floor(m / step) + 1) * step;\n  let nextH = h;\n  if (nextM >= 60) {\n    nextM = 0;\n    nextH += 1;\n    // Still buggy: missing % 24 day rollover\n  }\n  out.push(String(nextH).padStart(2, '0') + ':' + String(nextM).padStart(2, '0'));\n}\nconsole.log(out.join('\\n'));`,
+          python: `import sys\nlines = sys.stdin.read().strip().splitlines()\nT = int(lines[0])\nout = []\nfor i in range(1, T + 1):\n    h, m, step = map(int, lines[i].split())\n    next_m = ((m // step) + 1) * step\n    next_h = h\n    if next_m >= 60:\n        next_m = 0\n        next_h += 1\n    out.append(f"{next_h:02d}:{next_m:02d}")\nprint("\\n".join(out))`
+        },
+        reference: {
+          javascript: `const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst T = Number(lines[0]);\nconst out = [];\n\nfor (let i = 1; i <= T; i++) {\n  let [h, m, step] = lines[i].trim().split(/\\s+/).map(Number);\n  let nextM = (Math.floor(m / step) + 1) * step;\n  let nextH = h;\n  if (nextM >= 60) {\n    nextM = 0;\n    nextH = (nextH + 1) % 24;\n  }\n  out.push(String(nextH).padStart(2, '0') + ':' + String(nextM).padStart(2, '0'));\n}\nconsole.log(out.join('\\n'));`,
+          python: `import sys\nlines = sys.stdin.read().strip().splitlines()\nT = int(lines[0])\nout = []\nfor i in range(1, T + 1):\n    h, m, step = map(int, lines[i].split())\n    next_m = ((m // step) + 1) * step\n    next_h = h\n    if next_m >= 60:\n        next_m = 0\n        next_h = (next_h + 1) % 24\n    out.append(f"{next_h:02d}:{next_m:02d}")\nprint("\\n".join(out))`
+        },
+        tests: [
+          { id: 'tc-cron-sample', input: '2\n10 12 15\n10 50 15', expected: '10:15\n11:00', isHidden: false },
+          { id: 'tc-cron-midnight', input: '2\n23 55 10\n23 59 1', expected: '00:00\n00:00', isHidden: true }
+        ],
+        checklist: [
+          { type: 'deterministic', linkedTestId: 'tc-cron-midnight', label: 'Wraps hour 24 cleanly to 00:00 across midnight boundary' },
+          { type: 'ai', label: 'Computes next tick in O(1) arithmetic per query' }
+        ],
+        hints: {
+          hint: 'When `m = 50` and `step = 15`, `nextM` becomes `60`. How should `nextM` and `nextH` update, including at `23:55`?',
+          explain: 'In `tc-cron-sample`, `10 50 15` prints `10:60` because `nextM >= 60` is never carried into `nextH`. Wrap `nextH` modulo `24` as well.',
+          complexity: 'Constant `O(1)` time per query and `O(T)` total output space.'
+        }
+      },
+      {
+        num: '04',
+        id: 'merge-intervals',
+        title: 'Merge Overlapping Intervals',
+        mode: 'classic',
+        difficulty: 'Medium',
+        summary: 'From-scratch algorithmic screening round. Sort and merge overlapping or touching closed intervals.',
+        description: 'Given <code>N</code> closed intervals <code>[start, end]</code>, merge all overlapping or touching intervals (<code>next.start &lt;= curr.end</code>) and print the disjoint intervals sorted by start coordinate.',
+        inputFormat: 'Line 1: integer <code>N</code>. Next <code>N</code> lines: two integers <code>start end</code>.',
+        outputFormat: 'Each merged interval on its own line as <code>start end</code>.',
+        constraints: ['1 <= N <= 10,000', '0 <= start <= end <= 10^9'],
+        starter: {
+          javascript: `const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst n = Number(lines[0]);\nconst intervals = [];\nfor (let i = 1; i <= n; i++) {\n  intervals.push(lines[i].trim().split(/\\s+/).map(Number));\n}\n\n// Write your solution below\n`,
+          python: `import sys\nlines = sys.stdin.read().strip().splitlines()\nn = int(lines[0])\nintervals = [list(map(int, lines[i].split())) for i in range(1, n + 1)]\n\n# Write your solution below\n`
+        },
+        partial: {
+          javascript: `const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst n = Number(lines[0]);\nconst intervals = [];\nfor (let i = 1; i <= n; i++) {\n  intervals.push(lines[i].trim().split(/\\s+/).map(Number));\n}\nintervals.sort((a, b) => a[0] - b[0]);\nconst out = [intervals[0]];\nfor (let i = 1; i < intervals.length; i++) {\n  const last = out[out.length - 1];\n  if (intervals[i][0] < last[1]) last[1] = Math.max(last[1], intervals[i][1]);\n  else out.push(intervals[i]);\n}\nconsole.log(out.map(x => x.join(' ')).join('\\n'));`,
+          python: `import sys\nlines = sys.stdin.read().strip().splitlines()\nn = int(lines[0])\nintervals = sorted(list(map(int, lines[i].split())) for i in range(1, n + 1))\nout = [intervals[0]]\nfor s, e in intervals[1:]:\n    if s < out[-1][1]: out[-1][1] = max(out[-1][1], e)\n    else: out.append([s, e])\nprint("\\n".join(f"{a} {b}" for a, b in out))`
+        },
+        reference: {
+          javascript: `const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst n = Number(lines[0]);\nconst intervals = [];\nfor (let i = 1; i <= n; i++) {\n  intervals.push(lines[i].trim().split(/\\s+/).map(Number));\n}\nintervals.sort((a, b) => a[0] - b[0] || a[1] - b[1]);\nconst out = [intervals[0]];\nfor (let i = 1; i < intervals.length; i++) {\n  const last = out[out.length - 1];\n  if (intervals[i][0] <= last[1]) {\n    last[1] = Math.max(last[1], intervals[i][1]);\n  } else {\n    out.push(intervals[i]);\n  }\n}\nconsole.log(out.map(x => x.join(' ')).join('\\n'));`,
+          python: `import sys\nlines = sys.stdin.read().strip().splitlines()\nn = int(lines[0])\nintervals = sorted(list(map(int, lines[i].split())) for i in range(1, n + 1))\nout = [intervals[0]]\nfor s, e in intervals[1:]:\n    if s <= out[-1][1]: out[-1][1] = max(out[-1][1], e)\n    else: out.append([s, e])\nprint("\\n".join(f"{a} {b}" for a, b in out))`
+        },
+        tests: [
+          { id: 'tc-int-sample', input: '4\n1 3\n2 6\n8 10\n15 18', expected: '1 6\n8 10\n15 18', isHidden: false },
+          { id: 'tc-int-touching', input: '4\n5 10\n1 5\n2 4\n10 12', expected: '1 12', isHidden: true }
+        ],
+        checklist: [
+          { type: 'deterministic', linkedTestId: 'tc-int-touching', label: 'Merges unsorted touching endpoints and nested sub-intervals' },
+          { type: 'ai', label: 'Runs in O(N log N) sorting time with O(N) output space' }
+        ],
+        hints: { hint: '', explain: '', complexity: '' }
+      },
+      {
+        num: '05',
+        id: 'min-window-substring',
+        title: 'Minimum Window Substring',
+        mode: 'classic',
+        difficulty: 'Hard',
+        summary: 'From-scratch sliding window screening round. Find the shortest substring of S containing every character of T with multiplicity.',
+        description: 'Given strings <code>S</code> and <code>T</code>, print the shortest contiguous substring of <code>S</code> that contains every character of <code>T</code> (including duplicates). If no such substring exists, print <code>NONE</code>.',
+        inputFormat: 'Line 1: string <code>S</code>. Line 2: string <code>T</code>.',
+        outputFormat: 'Shortest valid substring of <code>S</code>, or <code>NONE</code>.',
+        constraints: ['1 <= |S|, |T| <= 50,000', 'ASCII printable characters'],
+        starter: {
+          javascript: `const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst S = lines[0] || '';\nconst T = lines[1] || '';\n\n// Write your solution below\n`,
+          python: `import sys\nlines = sys.stdin.read().strip().splitlines()\nS = lines[0] if len(lines) > 0 else ""\nT = lines[1] if len(lines) > 1 else ""\n\n# Write your solution below\n`
+        },
+        partial: {
+          javascript: `const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst S = lines[0] || '';\nconst T = lines[1] || '';\nconst need = new Map();\nfor (const c of T) need.set(c, (need.get(c) || 0) + 1);\nlet formed = 0, req = need.size, l = 0, best = '';\nconst win = new Map();\nfor (let r = 0; r < S.length; r++) {\n  const c = S[r];\n  win.set(c, (win.get(c) || 0) + 1);\n  if (need.has(c) && win.get(c) === need.get(c)) formed++;\n  while (formed === req) {\n    const cand = S.slice(l, r + 1);\n    if (!best || cand.length < best.length) best = cand;\n    const lc = S[l++];\n    win.set(lc, win.get(lc) - 1);\n    if (need.has(lc) && win.get(lc) < need.get(lc)) formed--;\n  }\n}\nconsole.log(best);`,
+          python: `import sys\nfrom collections import Counter\nlines = sys.stdin.read().strip().splitlines()\nS, T = lines[0], lines[1]\nneed = Counter(T)\nhave = {}\nformed, req, l, best = 0, len(need), 0, ""\nfor r, c in enumerate(S):\n    have[c] = have.get(c, 0) + 1\n    if c in need and have[c] == need[c]: formed += 1\n    while formed == req:\n        if not best or r - l + 1 < len(best): best = S[l:r+1]\n        lc = S[l]; l += 1\n        have[lc] -= 1\n        if lc in need and have[lc] < need[lc]: formed -= 1\nprint(best)`
+        },
+        reference: {
+          javascript: `const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst S = lines[0] || '';\nconst T = lines[1] || '';\nconst need = new Map();\nfor (const c of T) need.set(c, (need.get(c) || 0) + 1);\nlet formed = 0, req = need.size, l = 0, bestStart = -1, bestLen = Infinity;\nconst win = new Map();\nfor (let r = 0; r < S.length; r++) {\n  const c = S[r];\n  win.set(c, (win.get(c) || 0) + 1);\n  if (need.has(c) && win.get(c) === need.get(c)) formed++;\n  while (formed === req) {\n    if (r - l + 1 < bestLen) { bestLen = r - l + 1; bestStart = l; }\n    const lc = S[l++];\n    win.set(lc, win.get(lc) - 1);\n    if (need.has(lc) && win.get(lc) < need.get(lc)) formed--;\n  }\n}\nconsole.log(bestStart === -1 ? 'NONE' : S.slice(bestStart, bestStart + bestLen));`,
+          python: `import sys\nfrom collections import Counter\nlines = sys.stdin.read().strip().splitlines()\nS, T = lines[0], lines[1]\nneed = Counter(T)\nhave = {}\nformed, req, l, best = 0, len(need), 0, None\nfor r, c in enumerate(S):\n    have[c] = have.get(c, 0) + 1\n    if c in need and have[c] == need[c]: formed += 1\n    while formed == req:\n        if best is None or r - l + 1 < len(best): best = S[l:r+1]\n        lc = S[l]; l += 1\n        have[lc] -= 1\n        if lc in need and have[lc] < need[lc]: formed -= 1\nprint(best if best is not None else "NONE")`
+        },
+        tests: [
+          { id: 'tc-win-sample', input: 'ADOBECODEBANC\nABC', expected: 'BANC', isHidden: false },
+          { id: 'tc-win-none', input: 'AAABBB\nAABC', expected: 'NONE', isHidden: true }
+        ],
+        checklist: [
+          { type: 'deterministic', linkedTestId: 'tc-win-none', label: 'Handles missing characters and emits NONE cleanly' },
+          { type: 'ai', label: 'Uses two-pointer frequency map in O(|S| + |T|) time' }
+        ],
+        hints: { hint: '', explain: '', complexity: '' }
+      }
+    ];
+
+    const ALLOWLIST_HOSTS = {
+      gemini: 'https://generativelanguage.googleapis.com',
+      groq: 'https://api.groq.com/openai/v1',
+      openai: 'https://api.openai.com/v1',
+      anthropic: 'https://api.anthropic.com/v1/messages',
+      openrouter: 'https://openrouter.ai/api/v1'
+    };
+
+    /* =========================================================================
+       APPLICATION STATE
+       ========================================================================= */
+    const state = {
+      theme: 'studio',
+      lobbyNav: 'problems',
+      filter: 'all',
+      selectedId: PROBLEMS[0].id,
+      cfgLang: 'javascript',
+      cfgDur: 45,
+
+      settings: { provider: 'free' },
+
+      room: null,
+      timerId: null,
+      outputTab: 'samples',
+      partnerOpen: true,
+      partnerTab: 'partner',
+      selectedFile: 'AGENTS.md',
+      simState: null,
+      debriefTarget: null
+    };
+
+    /* =========================================================================
+       INIT & STORAGE
+       ========================================================================= */
+    function init() {
+      try {
+        const savedTheme = localStorage.getItem('bench_theme');
+        if (savedTheme === 'paper' || savedTheme === 'studio') applyTheme(savedTheme);
+        const provider = localStorage.getItem('bench_demo_provider');
+        if (provider === 'ollama' || Object.hasOwn(ALLOWLIST_HOSTS, provider)) state.settings.provider = provider;
+      } catch (_) {}
+
+      renderLobby();
+      bindEditor();
+      bindShortcuts();
+    }
+
+    function getHistory() {
+      try { return JSON.parse(localStorage.getItem('bench_v73_history') || '[]'); }
+      catch (_) { return []; }
+    }
+
+    function saveHistory(entry) {
+      const list = getHistory().filter(x => x.roomId !== entry.roomId);
+      list.unshift(entry);
+      localStorage.setItem('bench_v73_history', JSON.stringify(list.slice(0, 20)));
+      renderHistory();
+    }
+
+    function clearLocalHistory() {
+      localStorage.removeItem('bench_v73_history');
+      renderHistory();
+      toast('Local history cleared');
+    }
+
+    function clearSavedSettings() {
+      localStorage.removeItem('bench_settings');
+      localStorage.removeItem('bench_demo_provider');
+      state.settings.provider = 'free';
+      if (!document.getElementById('settings-dialog').classList.contains('hidden')) {
+        document.getElementById('set-provider').value = 'free';
+        renderSettingsFields();
+      }
+      if (state.room) { renderPartner(); renderStatusBar(); }
+      toast('Saved settings cleared');
+    }
+
+    function applyTheme(theme) {
+      state.theme = theme;
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('bench_theme', theme);
+      const label = theme === 'studio' ? 'Paper' : 'Studio';
+      document.getElementById('theme-btn-lobby').textContent = label;
+      document.getElementById('theme-btn-arena').textContent = label;
+    }
+
+    function toggleTheme() {
+      applyTheme(state.theme === 'studio' ? 'paper' : 'studio');
+    }
+
+    /* =========================================================================
+       LOBBY LOGIC
+       ========================================================================= */
+    function setLobbyNav(nav) {
+      state.lobbyNav = nav;
+      document.getElementById('nav-problems').classList.toggle('active', nav === 'problems');
+      document.getElementById('nav-history').classList.toggle('active', nav === 'history');
+      document.getElementById('lobby-problems-panel').classList.toggle('hidden', nav !== 'problems');
+      document.getElementById('lobby-history-panel').classList.toggle('hidden', nav !== 'history');
+      if (nav === 'history') renderHistory();
+    }
+
+    function setFilter(f) {
+      state.filter = f;
+      document.querySelectorAll('.filter-tab').forEach(b => b.classList.toggle('active', b.dataset.filter === f));
+      const visible = PROBLEMS.filter(p => f === 'all' || p.mode === f);
+      selectProblem(visible.find(p => p.id === state.selectedId)?.id || visible[0].id);
+    }
+
+    function setCfgLang(lang) {
+      state.cfgLang = lang;
+      document.querySelectorAll('#cfg-lang button').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+    }
+
+    function setCfgDur(mins) {
+      state.cfgDur = mins;
+      document.querySelectorAll('#cfg-dur button').forEach(b => b.classList.toggle('active', Number(b.dataset.dur) === mins));
+    }
+
+    function selectProblem(id) {
+      state.selectedId = id;
+      renderProblemIndex();
+      const p = PROBLEMS.find(x => x.id === id);
+      document.getElementById('insp-title').textContent = p.title;
+      document.getElementById('insp-summary').textContent = p.summary;
+      document.getElementById('insp-rules').textContent = p.mode === 'debug'
+        ? 'Fix the starter logic, check the sample cases and use the partner for practice hints. Submit to see the full result.'
+        : 'Solve from scratch against a local timer. Partner and folder tools are disabled. Review the solution after grading.';
+    }
+
+    function renderLobby() {
+      renderProblemIndex();
+      selectProblem(state.selectedId);
+      renderHistory();
+    }
+
+    function renderProblemIndex() {
+      const list = PROBLEMS.filter(p => state.filter === 'all' || p.mode === state.filter);
+      document.getElementById('problem-index-list').innerHTML = list.map(p => `
+        <div class="problem-row ${p.id === state.selectedId ? 'selected' : ''}" onclick="selectProblem('${p.id}')">
+          <span class="row-num">${p.num}</span>
+          <span class="row-title">${p.title}</span>
+          <span class="row-mode">${p.mode === 'debug' ? 'Debug' : 'Classic'}</span>
+          <span class="row-diff ${p.difficulty === 'Hard' ? 'hard' : ''}">${p.difficulty}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderHistory() {
+      const list = getHistory();
+      document.getElementById('nav-history-count').textContent = list.length;
+      const el = document.getElementById('history-list');
+      if (list.length === 0) {
+        el.innerHTML = '<p style="color:var(--ink-muted);padding:16px 0;">No completed rounds stored in this browser.</p>';
+        return;
+      }
+      el.innerHTML = list.map((h, i) => `
+        <div class="history-row">
+          <span style="font-weight:500;">${escapeHtml(h.problemTitle)}</span>
+          <span class="history-hide-sm" style="color:var(--ink-muted);font-size:12px;">${h.mode === 'debug' ? 'Debug' : 'Classic'}</span>
+          <span class="mono" style="font-size:12px;color:${h.passed === h.total ? 'var(--ok)' : 'var(--warn)'};">${h.previewOnly ? 'Ungraded' : h.passed + '/' + h.total}</span>
+          <span class="mono history-hide-sm" style="font-size:11.5px;color:var(--ink-faint);">${new Date(h.timestamp).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+          <button type="button" class="btn-surface" style="padding:4px 8px;font-size:11.5px;" onclick="openHistoryDebrief(${i})">Debrief</button>
+        </div>
+      `).join('');
+    }
+
+    /* =========================================================================
+       ARENA LIFECYCLE
+       ========================================================================= */
+    function startRound() {
+      const p = PROBLEMS.find(x => x.id === state.selectedId);
+      const code = p.starter[state.cfgLang];
+      state.room = {
+        roomId: 'rm-' + crypto.randomUUID().slice(0, 8),
+        problem: p,
+        language: state.cfgLang,
+        code,
+        revision: 1,
+        remainingSec: state.cfgDur * 60,
+        isSubmitted: false,
+        finalizeState: 'idle',
+        frozenCode: null,
+        sampleResults: null,
+        consoleLines: [],
+        submitResults: null,
+        hintsLeft: 5,
+        messages: [],
+        debriefMd: null,
+        aiDebrief: null,
+        debriefSource: null,
+        sync: {
+          mode: 'disconnected', // disconnected | mirror | lease_lost
+          autoRun: true,
+          conflict: null
+        }
+      };
+      state.outputTab = 'samples';
+      state.simState = null;
+      state.partnerOpen = p.mode === 'debug';
+      setPartnerTab('partner');
+      closeSim();
+      state.selectedFile = 'AGENTS.md';
+
+      document.getElementById('lobby-view').classList.add('hidden');
+      document.getElementById('arena-view').classList.remove('hidden');
+      document.querySelector('.arena-body').scrollTop = 0;
+      document.querySelector('.pane-problem').scrollTop = 0;
+      renderArena();
+      startTimer();
+    }
+
+    function returnToLobby() {
+      clearInterval(state.timerId);
+      state.room = null;
+      document.getElementById('arena-view').classList.add('hidden');
+      document.getElementById('lobby-view').classList.remove('hidden');
+      renderHistory();
+    }
+
+    function startTimer() {
+      clearInterval(state.timerId);
+      const endsAt = Date.now() + state.room.remainingSec * 1000;
+      state.timerId = setInterval(() => {
+        if (!state.room || state.room.isSubmitted) return;
+        state.room.remainingSec = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+        renderTimer();
+        if (state.room.remainingSec === 0) submitRound(true);
+      }, 1000);
+    }
+
+    function renderTimer() {
+      const r = state.room;
+      const el = document.getElementById('arena-timer');
+      if (r.isSubmitted) {
+        el.textContent = '00:00';
+        el.className = 'timer-readout err';
+        return;
+      }
+      const m = String(Math.floor(r.remainingSec / 60)).padStart(2, '0');
+      const s = String(r.remainingSec % 60).padStart(2, '0');
+      el.textContent = `${m}:${s}`;
+      el.className = 'timer-readout' + (r.remainingSec < 60 ? ' err' : (r.remainingSec < 300 ? ' warn' : ''));
+    }
+
+    function renderArena() {
+      const r = state.room;
+      const p = r.problem;
+      document.getElementById('arena-title').textContent = p.title;
+      document.getElementById('arena-mode').textContent = p.mode === 'debug' ? 'Debug' : 'Classic';
+      document.getElementById('arena-lang').value = r.language;
+      document.getElementById('arena-lang').disabled = r.isSubmitted;
+      document.getElementById('btn-run').disabled = r.isSubmitted;
+      document.getElementById('btn-submit').disabled = r.isSubmitted;
+      const done = r.finalizeState === 'done';
+      document.getElementById('freeze-message').textContent = done ? 'Grading complete. Your submission is frozen.' : 'Grading pending…';
+      document.getElementById('btn-frozen-debrief').classList.toggle('hidden', !done);
+      document.querySelectorAll('#sim-popover [onclick^="simAgent"], #sim-popover [onclick^="simLease"]').forEach(b => {
+        b.classList.toggle('hidden', p.mode === 'classic');
+      });
+      if (r.previewOnly) document.getElementById('freeze-message').textContent = 'Python preview only. Custom code was not graded.';
+      document.getElementById('btn-reset').disabled = r.isSubmitted;
+
+      const partnerToggle = document.getElementById('btn-partner-toggle');
+      const partnerPane = document.getElementById('pane-partner');
+      if (p.mode === 'classic') {
+        partnerToggle.classList.add('hidden');
+        partnerPane.classList.add('hidden');
+      } else {
+        partnerToggle.classList.remove('hidden');
+        partnerPane.classList.toggle('hidden', !state.partnerOpen);
+      }
+
+      renderProblemStatement();
+      renderEditor();
+      renderOutputTray();
+      renderPartner();
+      renderStatusBar();
+      renderTimer();
+    }
+
+    function renderProblemStatement() {
+      const p = state.room.problem;
+      const samples = p.tests.filter(t => !t.isHidden);
+      document.getElementById('problem-statement').innerHTML = `
+        <h1>${p.title}</h1>
+        <p>${p.description}</p>
+        <h2>Input format</h2>
+        <p>${p.inputFormat}</p>
+        <h2>Output format</h2>
+        <p>${p.outputFormat}</p>
+        <h2>Constraints</h2>
+        <ul>${p.constraints.map(c => `<li class="mono" style="font-size:12px;">${c}</li>`).join('')}</ul>
+        <h2>Visible sample cases</h2>
+        ${samples.map((tc, index) => `
+          <div class="sample-box">
+            <div class="sample-box-head">
+              <span class="mono">${tc.id}</span>
+              <button type="button" class="btn-quiet copy-input" data-sample="${index}">Copy input</button>
+            </div>
+            <div class="sample-box-body">
+              <div>
+                <div style="font-size:11px;color:var(--ink-faint);margin-bottom:3px;">Input</div>
+                <div class="io-pre">${escapeHtml(tc.input)}</div>
+              </div>
+              <div>
+                <div style="font-size:11px;color:var(--ink-faint);margin-bottom:3px;">Expected output</div>
+                <div class="io-pre">${escapeHtml(tc.expected)}</div>
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      `;
+      document.querySelectorAll('#problem-statement [data-sample]').forEach(button => {
+        button.addEventListener('click', () => copyStr(samples[button.dataset.sample].input, 'Sample input copied'));
+      });
+    }
+
+    function renderEditor() {
+      const r = state.room;
+      const ext = r.language === 'javascript' ? 'js' : 'py';
+      document.getElementById('editor-filename').textContent = `02-workspace/solution.${ext}`;
+      document.getElementById('editor-lock-label').classList.toggle('hidden', !r.isSubmitted);
+      document.getElementById('frozen-strip').classList.toggle('hidden', !r.isSubmitted);
+
+      const ed = document.getElementById('editor');
+      ed.readOnly = r.isSubmitted;
+      if (ed.value !== r.code) ed.value = r.code;
+      updateGutter();
+    }
+
+    function updateGutter() {
+      const lines = document.getElementById('editor').value.split('\n').length;
+      let html = '';
+      for (let i = 1; i <= lines; i++) html += i + '<br/>';
+      document.getElementById('gutter').innerHTML = html;
+    }
+
+    function bindEditor() {
+      const ed = document.getElementById('editor');
+      const gut = document.getElementById('gutter');
+      ed.addEventListener('scroll', () => { gut.scrollTop = ed.scrollTop; });
+      ed.addEventListener('input', () => {
+        if (!state.room || state.room.isSubmitted) return;
+        state.room.code = ed.value;
+        if (state.room.sampleResults) {
+          state.room.sampleResults = null;
+          state.room.consoleLines = [];
+          renderOutputTray();
+        }
+        state.room.revision += 1;
+        updateGutter();
+        renderStatusBar();
+        if (state.partnerTab === 'sync') renderSyncTab();
+      });
+      ed.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab' && !ed.readOnly) {
+          e.preventDefault();
+          const s = ed.selectionStart, end = ed.selectionEnd;
+          ed.value = ed.value.slice(0, s) + '  ' + ed.value.slice(end);
+          ed.selectionStart = ed.selectionEnd = s + 2;
+          ed.dispatchEvent(new Event('input'));
+        }
+      });
+    }
+
+    function bindShortcuts() {
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeSettings();
+          closeDebrief();
+          document.getElementById('sim-popover').classList.add('hidden');
+          return;
+        }
+        if (!state.room || state.room.isSubmitted || document.querySelector('.dialog-backdrop:not(.hidden)')) return;
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+          e.preventDefault();
+          if (e.shiftKey) submitRound(false);
+          else runSamples();
+        }
+      });
+    }
+
+    function changeArenaLang(lang) {
+      if (!state.room || state.room.isSubmitted) return;
+      state.room.language = lang;
+      state.room.code = state.room.problem.starter[lang];
+      state.room.revision += 1;
+      state.room.sampleResults = null;
+      state.room.consoleLines = [];
+      renderOutputTray();
+      renderEditor();
+      renderStatusBar();
+      if (state.partnerTab === 'sync') renderSyncTab();
+    }
+
+    function resetStarter() {
+      if (!state.room || state.room.isSubmitted) return;
+      const p = state.room.problem;
+      state.room.code = p.starter[state.room.language];
+      state.room.revision += 1;
+      state.room.sampleResults = null;
+      state.room.consoleLines = [];
+      renderOutputTray();
+      renderEditor();
+      renderStatusBar();
+      if (state.partnerTab === 'sync') renderSyncTab();
+    }
+
+    /* =========================================================================
+       LOCAL DEMO RUNNER
+       ========================================================================= */
+    function norm(str) {
+      return String(str).replace(/\r\n/g, '\n').split('\n').map(l => l.replace(/[ \t]+$/, '')).join('\n').replace(/\n+$/, '');
+    }
+
+    // Run each case in a disposable worker owned by an opaque-origin frame.
+    // Only the runner bootstrap goes into srcdoc. User code travels as data.
+    // This limits page access and hangs, but does not enforce a VM memory limit.
+    function runnerFrame() {
+      window.onmessage = event => {
+        if (event.source !== parent || !event.ports[0]) return;
+        window.onmessage = null;
+        const port = event.ports[0];
+        const { code, input } = event.data;
+        const wrapper = `
+          const stdin = ${JSON.stringify(input)};
+          const require = name => {
+            if (name !== 'fs') throw Error('Only the fs stdin shim is available');
+            return { readFileSync: () => stdin };
+          };
+          const lines = [];
+          let size = 0;
+          const encoder = new TextEncoder();
+          function write(...values) {
+            const line = values.map(String).join(' ');
+            size += encoder.encode(line).length + 1;
+            if (size > 1048576) throw Error('Output exceeds 1 MiB');
+            lines.push(line);
+          }
+          const console = { log: write, error: write };
+          (() => {\n${code}\n})();
+          postMessage(lines.join('\\n'));
+        `;
+        const url = URL.createObjectURL(new Blob([wrapper], { type: 'text/javascript' }));
+        const worker = new Worker(url);
+        function finish(result) {
+          worker.terminate();
+          URL.revokeObjectURL(url);
+          port.postMessage(result);
+        }
+        worker.onerror = error => {
+          error.preventDefault();
+          finish({ stderr: error.message || 'Execution error' });
+        };
+        worker.onmessage = ({ data }) => {
+          if (typeof data !== 'string' || data.length > 1048576) finish({ stderr: 'Invalid output' });
+          else finish({ actual: data });
+        };
+      };
+    }
+
+    function executeJS(code, input) {
+      return new Promise(resolve => {
+        const frame = document.createElement('iframe');
+        frame.hidden = true;
+        frame.title = 'Local JavaScript test runner';
+        frame.setAttribute('sandbox', 'allow-scripts');
+        const { port1, port2 } = new MessageChannel();
+        function finish(result) {
+          clearTimeout(deadline);
+          port1.close();
+          frame.remove();
+          resolve(result);
+        }
+        const deadline = setTimeout(() => finish({ stderr: 'Time limit exceeded (2 seconds)' }), 2000);
+        port1.onmessage = event => finish(event.data);
+        frame.onload = () => frame.contentWindow.postMessage({ code, input }, '*', [port2]);
+        frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy"
+          content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:">
+          <script>(${runnerFrame.toString()})();<\/script>`;
+        document.body.append(frame);
+      });
+    }
+
+    async function runOneTest(code, lang, tc, problem) {
+      const start = performance.now();
+      const expected = norm(tc.expected);
+      let stderr = null, actual = '';
+      if (lang === 'python') {
+        // Only known templates can be previewed without a Python runtime.
+        const template = ['starter', 'partial', 'reference'].find(k => code === problem[k].python);
+        if (template) code = problem[template].javascript;
+        else stderr = 'Python preview only. Custom Python needs a connected runner.';
+      }
+      if (new TextEncoder().encode(code).length > 65536) stderr = 'Code exceeds 64 KiB';
+      if (!stderr) {
+        const result = await executeJS(code, tc.input);
+        stderr = result.stderr || null;
+        actual = norm(result.actual || '');
+      }
+      return {
+        id: tc.id, isHidden: tc.isHidden, passed: !stderr && actual === expected,
+        elapsedMs: Math.round(performance.now() - start), actual: actual.slice(0, 4096), expected, stderr
+      };
+    }
+
+    async function runCases(room, code, cases, submission) {
+      const results = [];
+      const language = room.language;
+      const revision = room.revision;
+      for (const tc of cases) {
+        if (state.room !== room || submission !== room.isSubmitted || revision !== room.revision) return null;
+        results.push(await runOneTest(code, language, tc, room.problem));
+      }
+      if (state.room !== room || submission !== room.isSubmitted || revision !== room.revision) return null;
+      return results;
+    }
+
+    async function runSamples() {
+      const r = state.room;
+      if (!r || r.isSubmitted || r.running) return;
+      state.simState = null;
+      state.outputTab = 'samples';
+      const samples = r.problem.tests.filter(t => !t.isHidden);
+      r.running = true;
+      document.getElementById('btn-run').disabled = true;
+      document.getElementById('tray-status').textContent = 'Running…';
+      if (matchMedia('(max-width: 1000px)').matches) document.querySelector('.output-tray').scrollIntoView({ block: 'nearest' });
+      const results = await runCases(r, r.code, samples, false);
+      r.running = false;
+      if (state.room !== r || r.isSubmitted) return;
+      document.getElementById('btn-run').disabled = false;
+      if (!results) {
+        renderOutputTray();
+        return toast('Code changed. Run again to test your edits.');
+      }
+      r.sampleResults = results;
+      r.consoleLines = r.sampleResults.map(res => `[${res.id}] ${res.passed ? 'PASS' : 'FAIL'} (${res.elapsedMs}ms)${res.stderr ? ' — ' + res.stderr : ''}`);
+      if (r.language === 'python') {
+        r.consoleLines.push('Python preview runs only known templates using their JavaScript equivalents.');
+      }
+      renderOutputTray();
+      if (state.partnerTab === 'sync') renderSyncTab();
+    }
+
+    async function submitRound(fromExpiry) {
+      const r = state.room;
+      if (!r || r.isSubmitted) return;
+      clearInterval(state.timerId);
+      r.sync.conflict = null;
+      r.isSubmitted = true;
+      r.frozenCode = r.code;
+      r.finalizeState = 'pending';
+      state.simState = null;
+      state.outputTab = 'submission';
+      renderArena();
+
+      if (matchMedia('(max-width: 1000px)').matches) document.querySelector('.pane-center').scrollIntoView({ block: 'start' });
+      const raw = await runCases(r, r.frozenCode, r.problem.tests, true);
+      if (!raw) return;
+      // Store summary fields only for hidden cases.
+      r.previewOnly = r.language === 'python' && raw.some(x => x.stderr?.startsWith('Python preview'));
+      r.submitResults = raw.map(res => res.isHidden
+        ? { id: res.id, isHidden: true, passed: res.passed, elapsedMs: res.elapsedMs }
+        : res
+      );
+      r.finalizeState = 'done';
+
+      const passed = r.submitResults.filter(x => x.passed).length;
+      saveHistory({
+        roomId: r.roomId,
+        problemId: r.problem.id,
+        problemTitle: r.problem.title,
+        mode: r.problem.mode,
+        language: r.language,
+        passed,
+        total: r.submitResults.length,
+        previewOnly: r.previewOnly,
+        results: r.submitResults.map(({ id, isHidden, passed, elapsedMs }) => ({ id, isHidden, passed, elapsedMs })),
+        checklist: r.problem.checklist,
+        debriefMd: r.debriefMd,
+        aiDebrief: r.aiDebrief,
+        debriefSource: r.debriefSource,
+        timestamp: Date.now()
+      });
+
+      renderArena();
+      toast(r.previewOnly ? 'Custom Python is ungraded in this preview.' : fromExpiry ? 'Timer expired. Graded against frozen snapshot.' : `Submission graded: ${passed} of ${r.submitResults.length} passed`);
+    }
+
+    /* =========================================================================
+       OUTPUT TRAY
+       ========================================================================= */
+    function setOutputTab(tab) {
+      state.outputTab = tab;
+      document.querySelectorAll('.output-tray .u-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      renderOutputTray();
+    }
+
+    function renderOutputTray() {
+      const r = state.room;
+      document.getElementById('tab-submission').classList.toggle('hidden', !r.isSubmitted);
+      document.getElementById('btn-tray-debrief').classList.toggle('hidden', !(r.isSubmitted && r.finalizeState === 'done'));
+      document.querySelectorAll('.output-tray .u-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === state.outputTab));
+
+      const statusEl = document.getElementById('tray-status');
+      statusEl.setAttribute('aria-live', 'polite');
+      const body = document.getElementById('tray-body');
+
+      if (state.simState) {
+        const msgs = {
+          warming_up: ['Warming up', 'Sandbox runtime warming up. First cold container boot allows up to 15s without triggering a user timeout.'],
+          queued: ['Queue busy (503)', 'Execution queue full (3 of 3 slots busy). Retry-After: 2s.'],
+          timeout: ['Timeout (2,000ms)', 'Execution exceeded the 2,000ms per-test limit. Remaining tests marked not_run.'],
+          compile_error: ['Compile error', 'SyntaxError: Unexpected token at solution.js:14'],
+          unavailable: ['Sandbox unavailable', 'Application server is healthy, but the dedicated Piston runner VM is unreachable.']
+        };
+        const [st, detail] = msgs[state.simState];
+        statusEl.textContent = st;
+        body.innerHTML = `<div style="font-size:12.5px;color:var(--ink-muted);"><strong style="color:var(--ink);">${st}:</strong> ${detail}</div>`;
+        return;
+      }
+
+      if (state.outputTab === 'samples') {
+        if (!r.sampleResults) {
+          statusEl.textContent = 'Sample tests only';
+          body.innerHTML = '<p style="font-size:12.5px;color:var(--ink-muted);">Run executes visible sample tests only. Hidden tests run on Submit.</p>';
+          return;
+        }
+        const passed = r.sampleResults.filter(x => x.passed).length;
+        statusEl.textContent = r.language === 'python' && r.sampleResults.some(x => x.stderr?.startsWith('Python preview'))
+          ? 'Ungraded'
+          : `${r.language === 'python' ? 'Preview · ' : ''}${passed} of ${r.sampleResults.length} samples passed`;
+        body.innerHTML = r.sampleResults.map(res => `
+          <div class="result-item">
+            <div class="result-head">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="status-dot ${res.passed ? 'ok' : 'err'}"></span>
+                <span class="mono">${res.id}</span>
+                <span style="color:${res.passed ? 'var(--ok)' : 'var(--err)'};">${res.passed ? 'Passed' : 'Failed'}</span>
+              </div>
+              <span class="mono" style="color:var(--ink-faint);font-size:11.5px;">${res.elapsedMs} ms</span>
+            </div>
+            ${res.stderr ? `<div class="io-pre" style="margin-top:8px;color:var(--err);">${escapeHtml(res.stderr)}</div>` : (!res.passed ? `
+              <div class="result-diff">
+                <div><div style="font-size:11px;color:var(--ink-faint);margin-bottom:3px;">Expected</div><div class="io-pre">${escapeHtml(res.expected)}</div></div>
+                <div><div style="font-size:11px;color:var(--ink-faint);margin-bottom:3px;">Actual</div><div class="io-pre">${escapeHtml(res.actual || '(empty)')}</div></div>
+              </div>
+            ` : '')}
+          </div>
+        `).join('');
+      } else if (state.outputTab === 'console') {
+        statusEl.textContent = 'Output log';
+        body.innerHTML = r.consoleLines.length
+          ? `<div class="io-pre">${escapeHtml(r.consoleLines.join('\n'))}</div>`
+          : '<p style="font-size:12.5px;color:var(--ink-muted);">No output yet.</p>';
+      } else {
+        if (r.finalizeState === 'pending') {
+          statusEl.textContent = 'Grading pending';
+          body.innerHTML = '<p style="font-size:12.5px;color:var(--warn);">Grading pending against frozen snapshot...</p>';
+          return;
+        }
+        if (r.previewOnly) {
+          statusEl.textContent = 'Ungraded';
+          body.textContent = 'Custom Python requires a Python runner. You can review the reference solution in the debrief.';
+          return;
+        }
+        const passed = r.submitResults.filter(x => x.passed).length;
+        statusEl.textContent = `${r.language === 'python' ? 'Preview · ' : ''}${passed} of ${r.submitResults.length} passed`;
+        body.innerHTML = r.submitResults.map(res => `
+          <div class="result-item">
+            <div class="result-head">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="status-dot ${res.passed ? 'ok' : 'err'}"></span>
+                <span class="mono">${res.id}</span>
+                <span class="submission-label">${res.isHidden ? 'Hidden' : 'Sample'} · ${res.passed ? 'Passed' : 'Failed'}</span>
+              </div>
+              <span class="mono" style="color:var(--ink-faint);font-size:11.5px;">${res.elapsedMs} ms</span>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    /* =========================================================================
+       PARTNER & FOLDER SYNC DRAWER
+       ========================================================================= */
+    function togglePartnerPane() {
+      if (!state.room || state.room.problem.mode === 'classic') return;
+      state.partnerOpen = !state.partnerOpen;
+      const panel = document.getElementById('pane-partner');
+      if (matchMedia('(max-width: 1000px)').matches && !panel.contains(document.activeElement)) {
+        state.partnerOpen = true;
+      }
+      panel.classList.toggle('hidden', !state.partnerOpen);
+      if (state.partnerOpen) panel.scrollIntoView({ block: 'nearest' });
+    }
+
+    function setPartnerTab(tab) {
+      state.partnerTab = tab;
+      document.querySelectorAll('#pane-partner .u-tab').forEach(b => b.classList.toggle('active', b.dataset.ptab === tab));
+      document.getElementById('ptab-partner').classList.toggle('hidden', tab !== 'partner');
+      document.getElementById('ptab-sync').classList.toggle('hidden', tab !== 'sync');
+      renderPartner();
+    }
+
+    function renderPartner() {
+      if (!state.room || state.room.problem.mode === 'classic') return;
+      const r = state.room;
+      document.querySelectorAll('#ptab-partner button, #partner-input').forEach(el => el.disabled = r.isSubmitted);
+      const isFree = state.settings.provider === 'free';
+      document.getElementById('partner-quota').textContent = isFree
+        ? `${r.hintsLeft} of 5 free hints left`
+        : `${state.settings.provider} preview`;
+
+      const feed = document.getElementById('partner-messages');
+      if (r.messages.length === 0) {
+        feed.innerHTML = '<div class="msg-entry"><div class="msg-title"><span>Partner</span></div>Ask for a hint, an explanation of a failing sample, or a complexity check. Hidden test cases are never shared.</div>';
+      } else {
+        feed.innerHTML = r.messages.map(m => `
+          <div class="msg-entry">
+            <div class="msg-title"><span>${escapeHtml(m.title)}</span><span class="mono" style="font-size:11px;color:var(--ink-faint);">${m.meta}</span></div>
+            <div>${escapeHtml(m.body)}</div>
+          </div>
+        `).join('');
+        feed.scrollTop = feed.scrollHeight;
+      }
+
+      if (state.partnerTab === 'sync') renderSyncTab();
+    }
+
+    function askPartner(kind, customText) {
+      const r = state.room;
+      if (!r || r.problem.mode !== 'debug' || r.isSubmitted) return;
+      const isFree = state.settings.provider === 'free';
+      if (isFree && r.hintsLeft <= 0) {
+        r.messages.push({
+          title: 'Quota reached',
+          meta: '0 left',
+            body: 'All five practice hints for this round have been used.'
+        });
+        renderPartner();
+        return;
+      }
+      if (isFree) r.hintsLeft -= 1;
+
+      const h = r.problem.hints;
+      let title = 'Hint', body = h.hint;
+      if (kind === 'explain') { title = 'Failure explanation'; body = h.explain; }
+      else if (kind === 'complexity') { title = 'Complexity check'; body = h.complexity; }
+      else if (kind === 'custom') { title = 'Response'; body = `Regarding "${customText}": ${h.hint}`; }
+
+      r.messages.push({ title, meta: isFree ? 'Free' : state.settings.provider, body });
+      renderPartner();
+      renderStatusBar();
+    }
+
+    function sendPartnerInput() {
+      const el = document.getElementById('partner-input');
+      const v = el.value.trim();
+      if (!v) return;
+      el.value = '';
+      askPartner('custom', v);
+    }
+
+    function getVirtualFiles() {
+      const r = state.room;
+      const ext = r.language === 'javascript' ? 'js' : 'py';
+      const samples = r.problem.tests.filter(t => !t.isHidden).map(({ id, input, expected }) => ({ id, input, expected }));
+      const latestRun = r.sampleResults
+        ? r.sampleResults.map(x => `- ${x.id}: ${x.passed ? 'passed' : 'failed'} (${x.elapsedMs}ms)`).join('\n')
+        : 'No sample runs yet.';
+      return [
+        {
+          path: 'AGENTS.md',
+          content: `# Bench Agent Rules\n- Act as a Socratic debugging partner.\n- Do not edit read-only files (AGENTS.md, 01-problem/*, 03-evaluation/*).\n- If 02-workspace/solution.conflict-*.${ext} exists, read 02-workspace/solution.${ext} (truth) and the conflict file (your draft), merge cleanly into solution.${ext}, and delete the conflict file.\n- After submission, write 04-debrief/debrief.md with headings:\n  ## Approach & Complexity\n  ## Edge Cases & Verification\n  ## Actionable Next Step`
+        },
+        { path: 'CLAUDE.md', content: '@./AGENTS.md' },
+        { path: 'GEMINI.md', content: '@./AGENTS.md' },
+        { path: '01-problem/prompt.md', content: `# ${r.problem.title}\n\n${r.problem.summary}` },
+        { path: '01-problem/sample-cases.json', content: JSON.stringify(samples, null, 2) },
+        { path: `02-workspace/solution.${ext}`, content: r.code },
+        { path: '03-evaluation/latest-run.md', content: `# Latest sample run\n\n${latestRun}` },
+        { path: '04-debrief/debrief.md', editable: true, content: r.debriefMd || '' }
+      ];
+    }
+
+    function renderSyncTab() {
+      const r = state.room;
+      const s = r.sync;
+      const files = getVirtualFiles();
+      const active = files.find(f => f.path === state.selectedFile) || files[0];
+
+      let statusText = 'Preview only · No disk access';
+      if (s.mode === 'mirror') statusText = `Virtual workspace · rev ${r.revision}`;
+      else if (s.mode === 'lease_lost') statusText = 'Lease lost — take over';
+
+      document.getElementById('sync-body').innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <span class="mono" style="font-size:11.5px;color:${s.mode === 'lease_lost' ? 'var(--err)' : 'var(--ink-muted)'};">${statusText}</span>
+        </div>
+
+        <div style="display:flex;gap:6px;margin-bottom:10px;">
+          ${s.mode === 'disconnected' || s.mode === 'lease_lost' ? `
+            <button type="button" class="btn-accent" style="flex:1;" onclick="connectFolder()">${s.mode === 'lease_lost' ? 'Take over sync' : 'Preview folder sync'}</button>
+          ` : `
+            <button type="button" class="btn-surface" style="flex:1;" onclick="disconnectFolder()">Disconnect</button>
+          `}
+        </div>
+
+        <label style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-muted);margin-bottom:10px;cursor:pointer;">
+          <input type="checkbox" ${s.autoRun ? 'checked' : ''} onchange="state.room.sync.autoRun = this.checked" />
+          Auto-run sample tests on agent edit
+        </label>
+
+        ${s.conflict ? `
+          <div class="conflict-box">
+            <div style="font-weight:500;color:var(--warn);margin-bottom:4px;" class="mono">${s.conflict.name}</div>
+            <div style="color:var(--ink-muted);margin-bottom:8px;">409 conflict: agent edit overlapped your changes.</div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn-surface" style="padding:4px 8px;font-size:11.5px;" onclick="resolveConflict(false)">Keep my code</button>
+              <button type="button" class="btn-surface" style="padding:4px 8px;font-size:11.5px;" onclick="resolveConflict(true)">Accept agent draft</button>
+            </div>
+          </div>
+        ` : ''}
+
+        <div class="file-tree">
+          ${files.map(f => `
+            <div class="file-row ${f.path === active.path ? 'active' : ''}" onclick="selectFile('${f.path}')">
+              <span>${f.path}</span>
+            </div>
+          `).join('')}
+        </div>
+
+        ${active.editable ? `
+          <textarea class="file-viewer-edit" placeholder="Write agent debrief Markdown here..." oninput="updateAgentDebrief(this.value)">${escapeHtml(active.content)}</textarea>
+        ` : `
+          <div class="file-viewer">${escapeHtml(active.content)}</div>
+        `}
+
+        <p class="demo-note">This workspace simulates sync in memory. No files are read or written on your computer.</p>
+      `;
+    }
+
+    function connectFolder() {
+      if (state.room.problem.mode !== 'debug') return;
+      state.room.sync.mode = 'mirror';
+      renderSyncTab();
+      renderStatusBar();
+    }
+
+    function disconnectFolder() {
+      state.room.sync.mode = 'disconnected';
+      renderSyncTab();
+      renderStatusBar();
+    }
+
+    function selectFile(path) {
+      state.selectedFile = path;
+      renderSyncTab();
+    }
+
+    function updateAgentDebrief(val) {
+      state.room.debriefMd = val.trim() ? val : null;
+      if (state.room.debriefMd) state.room.debriefSource = 'Local agent (04-debrief/debrief.md)';
+    }
+
+    function resolveConflict(acceptAgent) {
+      const r = state.room;
+      if (!r || r.isSubmitted || r.problem.mode !== 'debug') return;
+      if (acceptAgent && r.sync.conflict) {
+        r.code = r.sync.conflict.code;
+        r.revision += 1;
+        renderEditor();
+      }
+      r.sync.conflict = null;
+      renderSyncTab();
+      renderStatusBar();
+      toast(acceptAgent ? 'Accepted agent draft' : 'Kept your code and cleared conflict');
+    }
+
+    /* =========================================================================
+       BOTTOM STATUS BAR & SIMULATE POPOVER
+       ========================================================================= */
+    function renderStatusBar() {
+      const r = state.room;
+      if (!r) return;
+      document.getElementById('sb-room').textContent = r.roomId;
+      document.getElementById('sb-rev').textContent = `rev ${r.revision}`;
+      document.getElementById('sb-sync').textContent = r.problem.mode === 'classic'
+        ? 'Sync disabled (Classic)'
+        : (r.sync.mode === 'disconnected' ? 'Folder not connected' : (r.sync.mode === 'lease_lost' ? 'Lease lost' : 'Virtual folder'));
+      document.getElementById('sb-ai').textContent = r.problem.mode === 'classic'
+        ? 'AI disabled (Classic)'
+        : (state.settings.provider === 'free' ? 'Demo hints' : `${state.settings.provider} preview`);
+    }
+
+    function toggleSimPopover() {
+      document.getElementById('sim-popover').classList.toggle('hidden');
+    }
+
+    function closeSim() {
+      document.getElementById('sim-popover').classList.add('hidden');
+    }
+
+    function simSandbox(mode) {
+      closeSim();
+      state.simState = mode;
+      renderOutputTray();
+    }
+
+    function simAgentMerge() {
+      closeSim();
+      const r = state.room;
+      if (r.isSubmitted) return toast('Workspace is frozen');
+      if (r.problem.mode !== 'debug') return;
+      const comment = r.language === 'python' ? '#' : '//';
+      r.code += `\n${comment} Agent note: check the boundary cases.\n`;
+      r.revision += 1;
+      renderEditor();
+      renderStatusBar();
+      if (r.sync.autoRun) runSamples();
+      toast(`Agent merged cleanly (rev ${r.revision})`);
+    }
+
+    function simAgentConflict() {
+      closeSim();
+      const r = state.room;
+      if (r.isSubmitted || r.problem.mode !== 'debug') return;
+      const ext = r.language === 'javascript' ? 'js' : 'py';
+      r.sync.conflict = {
+        name: `solution.conflict-${Date.now().toString().slice(-5)}.${ext}`,
+        code: r.problem.partial[r.language]
+      };
+      state.partnerOpen = true;
+      state.partnerTab = 'sync';
+      renderArena();
+      toast('409 conflict draft saved');
+    }
+
+    function simLeaseTakeover() {
+      closeSim();
+      const r = state.room;
+      if (r.problem.mode === 'classic') return toast('Folder sync is disabled in Classic mode');
+      r.sync.mode = 'lease_lost';
+      state.partnerOpen = true;
+      state.partnerTab = 'sync';
+      renderArena();
+      toast('Sync lease moved to another client');
+    }
+
+    function simAgentDebrief() {
+      closeSim();
+      const r = state.room;
+      if (r.problem.mode !== 'debug') return;
+      r.debriefMd = `## Approach & Complexity\nClean linear pass with O(1) amortized state updates.\n\n## Edge Cases & Verification\nVerified exact boundary conditions and dense consecutive inputs.\n\n## Actionable Next Step\nGuard against trailing blank lines in stdin parsing.`;
+      r.debriefSource = 'Local agent (04-debrief/debrief.md)';
+      if (r.problem.mode === 'debug') {
+        state.selectedFile = '04-debrief/debrief.md';
+        if (state.partnerTab === 'sync') renderSyncTab();
+      }
+      toast('Agent wrote 04-debrief/debrief.md');
+    }
+
+    function simTimerExpiry() {
+      closeSim();
+      if (!state.room || state.room.isSubmitted) return;
+      state.room.remainingSec = 0;
+      submitRound(true);
+    }
+
+    /* =========================================================================
+       SETTINGS & DEBRIEF DIALOGS
+       ========================================================================= */
+    function openSettings() {
+      document.getElementById('set-provider').value = state.settings.provider;
+      renderSettingsFields();
+      document.getElementById('settings-dialog').classList.remove('hidden');
+    }
+
+    function closeSettings() {
+      document.getElementById('settings-dialog').classList.add('hidden');
+    }
+
+    function renderSettingsFields() {
+      const prov = document.getElementById('set-provider').value;
+      const el = document.getElementById('set-fields');
+      const endpoint = prov === 'ollama' ? 'http://localhost:11434' : ALLOWLIST_HOSTS[prov];
+      el.textContent = endpoint
+        ? `Preview of ${endpoint}. This demo uses scripted responses and stores only the provider choice. No key is needed.`
+        : 'Preview five practice hints per round and a sample debrief. No AI requests are sent.';
+    }
+
+    function saveSettings() {
+      const prov = document.getElementById('set-provider').value;
+      state.settings.provider = prov;
+      localStorage.setItem('bench_demo_provider', prov);
+      closeSettings();
+      if (state.room) { renderPartner(); renderStatusBar(); }
+      toast('Settings saved');
+    }
+
+    function openDebrief() {
+      const r = state.room;
+      if (!r || r.finalizeState !== 'done' || !r.submitResults) return;
+      state.debriefTarget = {
+        live: true,
+        roomId: r.roomId,
+        problemTitle: r.problem.title,
+        mode: r.problem.mode,
+        language: r.language,
+        passed: r.submitResults.filter(x => x.passed).length,
+        total: r.submitResults.length,
+        results: r.submitResults,
+        previewOnly: r.previewOnly,
+        checklist: r.problem.checklist,
+        debriefMd: r.debriefMd,
+        aiDebrief: r.aiDebrief,
+        debriefSource: r.debriefSource
+      };
+      renderDebrief();
+      document.getElementById('debrief-dialog').classList.remove('hidden');
+    }
+
+    function openHistoryDebrief(idx) {
+      const h = getHistory()[idx];
+      if (!h) return;
+      state.debriefTarget = { live: false, ...h };
+      renderDebrief();
+      document.getElementById('debrief-dialog').classList.remove('hidden');
+    }
+
+    function closeDebrief() {
+      document.getElementById('debrief-dialog').classList.add('hidden');
+    }
+
+    function renderDebrief() {
+      const d = state.debriefTarget;
+      document.getElementById('debrief-heading').textContent = d.problemTitle;
+      const det = d.previewOnly ? [] : d.checklist.filter(c => c.type === 'deterministic');
+
+      let reviewHtml = '';
+      if (d.debriefMd) {
+        reviewHtml = `
+          <p style="font-size:12px;color:var(--ink-faint);margin-bottom:8px;">Loaded from 04-debrief/debrief.md (no AI call spent)</p>
+          <div class="io-pre">${escapeHtml(d.debriefMd)}</div>
+        `;
+      } else if (d.aiDebrief) {
+        reviewHtml = `
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <span style="font-size:12px;color:var(--ink-faint);">${escapeHtml(d.debriefSource || 'Generated')}</span>
+            <button type="button" class="btn-surface" style="padding:4px 9px;font-size:11.5px;" onclick="generateDebrief()">Refresh preview</button>
+          </div>
+          <div class="io-pre">${escapeHtml(d.aiDebrief)}</div>
+        `;
+      } else {
+        reviewHtml = `
+          <p class="demo-note">Preview a scripted review based on the local score. No request will be sent.</p>
+          <button type="button" class="btn-accent" onclick="generateDebrief()">Preview feedback</button>
+        `;
+      }
+
+      document.getElementById('debrief-content').innerHTML = `
+        <h2>${d.previewOnly ? 'Python preview · Ungraded' : `Local verification (${d.passed} of ${d.total} passed)`}</h2>
+        ${det.map(item => {
+          const tc = d.results.find(r => r.id === item.linkedTestId);
+          const ok = tc ? tc.passed : false;
+          return `
+            <div class="check-row">
+              <span>${escapeHtml(item.label)}</span>
+              <span style="color:${ok ? 'var(--ok)' : 'var(--err)'};font-weight:500;">${ok ? 'Passed' : 'Failed'}</span>
+            </div>
+          `;
+        }).join('')}
+        ${d.live ? `<details><summary>Review reference solution</summary><pre class="io-pre">${escapeHtml(state.room.problem.reference[d.language])}</pre></details>` : ''}
+        <h2>AI &amp; agent review</h2>
+        ${d.previewOnly ? 'Custom Python was not executed.' : reviewHtml}
+      `;
+    }
+
+    function generateDebrief() {
+      const d = state.debriefTarget;
+      d.aiDebrief = `## Approach & Complexity\nReview the cost of each loop in your ${d.language} solution.\n\n## Edge Cases & Verification\n${d.passed} of ${d.total} local cases passed.\n\n## Actionable Next Step\n${d.passed === d.total ? 'Try a larger case and estimate memory use.' : 'Trace one failing case by hand and compare each step.'}`;
+      d.debriefSource = 'Scripted preview';
+      if (d.live && state.room) {
+        state.room.aiDebrief = d.aiDebrief;
+        state.room.debriefSource = d.debriefSource;
+      }
+      const saved = getHistory().find(entry => entry.roomId === d.roomId);
+      if (saved) saveHistory({ ...saved, aiDebrief: d.aiDebrief, debriefSource: d.debriefSource });
+      renderDebrief();
+      toast('Feedback preview ready');
+    }
+
+    function exportDebriefMd() {
+      const d = state.debriefTarget;
+      const lines = (d.previewOnly ? [] : d.checklist).filter(c => c.type === 'deterministic').map(c => {
+        const tc = d.results.find(r => r.id === c.linkedTestId);
+        return `- [${tc && tc.passed ? 'x' : ' '}] ${c.label}`;
+      }).join('\n');
+      const md = `# ${d.problemTitle}\n\nRoom: ${d.roomId}\nMode: ${d.mode}\nLanguage: ${d.language}\nScore: ${d.previewOnly ? 'Ungraded' : d.passed + '/' + d.total}\n\n## Deterministic verification\n${lines}\n\n${d.debriefMd || d.aiDebrief || ''}\n`;
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `debrief-${d.roomId}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast('Exported Markdown debrief');
+    }
+
+    /* =========================================================================
+       UTILITIES
+       ========================================================================= */
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    async function copyStr(text, msg) {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(msg);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.append(ta);
+        ta.select();
+        let copied = false;
+        try { copied = document.execCommand('copy'); } catch {}
+        ta.remove();
+        toast(copied ? msg : 'Clipboard unavailable. Select the sample and copy manually.');
+      }
+    }
+
+    function toast(msg) {
+      const host = document.getElementById('toast-host');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      host.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 220);
+      }, 2400);
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>

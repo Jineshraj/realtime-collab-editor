@@ -1,0 +1,12 @@
+{
+  "javascript": {
+    "package": "node",
+    "version": "20.11.1",
+    "checksum": "69e009f54ca8118418c994945d9852f025ea212519ea3bf85188c2133b388243"
+  },
+  "python": {
+    "package": "python",
+    "version": "3.12.0",
+    "checksum": "abc40b3231fc7e713799da2cd79844545c72b3904a4d2ffcc28c4d133ed21d0b"
+  }
+}

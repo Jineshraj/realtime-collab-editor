@@ -1,0 +1,25 @@
+# Combine with docker-compose.yml for trusted local interviews only.
+services:
+  app:
+    image: bench-arena:local
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: dockerfile
+    depends_on: [piston]
+    ports: ["127.0.0.1:3318:3000"]
+    environment:
+      APP_ORIGIN: ${BENCH_ORIGIN:-http://localhost:3318}
+      USAGE_HMAC_SECRET: ${USAGE_HMAC_SECRET:?Set USAGE_HMAC_SECRET in the environment or root .env}
+      OPENAI_API_KEY: ${BENCH_OPENAI_API_KEY:-}
+      FREE_AI_DAILY_GLOBAL_CAP: ${FREE_AI_DAILY_GLOBAL_CAP:-0}
+      FREE_AI_PER_MIN_CAP: ${FREE_AI_PER_MIN_CAP:-30}
+    volumes: [arena:/app/Backend/data]
+    networks: [web, sandbox]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  arena:
+networks:
+  web:

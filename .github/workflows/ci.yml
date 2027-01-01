@@ -1,0 +1,44 @@
+name: Bench
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  arena:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix Backend && npm ci --prefix Frontend
+      - run: npm run lint --prefix Frontend && npm run build --prefix Frontend
+      - run: npm test --prefix Backend
+      - run: node runner/check.mjs --config-only
+      - run: docker build -f dockerfile -t bench-app:ci .
+      - run: node runner/fetch.mjs
+      - run: docker compose build piston verify problems
+      - run: cd Backend && npx playwright install --with-deps chromium
+      - run: npm run smoke --prefix Backend
+      - run: npm run smoke:feedback --prefix Backend
+      - run: npm run smoke:sync --prefix Backend
+      - run: npm run smoke:providers --prefix Backend
+  # Privileged jobs only run on a disposable hosted VM after trusted pushes.
+  sandbox:
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node runner/fetch.mjs
+      - run: docker compose build piston verify problems
+      - run: node runner/check.mjs --problems
+      - run: npm ci --prefix Backend
+      - run: cd Backend && npx playwright install --with-deps chromium
+      - run: docker build -f dockerfile -t bench-arena:local .
+      - run: node runner/smoke.mjs

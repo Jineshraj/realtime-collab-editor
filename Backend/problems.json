@@ -1,0 +1,290 @@
+[
+  {
+    "id": "rate-limiter-bug",
+    "version": 1,
+    "title": "Fix Sliding Window Rate Limiter",
+    "roundType": "debug",
+    "difficulty": "Medium",
+    "tags": [
+      "Queue",
+      "Sliding window"
+    ],
+    "executionContract": "stdin-stdout",
+    "promptMarkdown": "Implement a sliding-window rate limiter allowing at most `K` requests in any `W`-millisecond window. A request arriving at timestamp `t` expires any prior request at timestamp `<= t - W`. The starter code parses input correctly but fails under request caps and exact window boundaries.\n\n## Input Format\n\nLine 1: two integers `K W` (max requests, window in ms). Line 2: space-separated non-decreasing integer timestamps `t_1 ... t_n`.\n\n## Output Format\n\nOne line of `n` space-separated booleans (`true` or `false`).",
+    "constraints": [
+      "1 <= K <= 10,000",
+      "1 <= W <= 1,000,000",
+      "1 <= n <= 100,000",
+      "0 <= timestamp <= 10^9, in non-decreasing order"
+    ],
+    "starterCode": {
+      "javascript": "const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst [K, W] = lines[0].trim().split(/\\s+/).map(Number);\nconst timestamps = lines[1] ? lines[1].trim().split(/\\s+/).map(Number) : [];\n\nconst q = [];\nconst out = [];\nfor (const t of timestamps) {\n  while (q.length > 0 && q[0] < t - W) {\n    q.shift();\n  }\n  if (q.length <= K) {\n    q.push(t);\n    out.push('true');\n  } else {\n    out.push('false');\n  }\n}\nconsole.log(out.join(' '));",
+      "python": "import sys\nfrom collections import deque\n\nlines = sys.stdin.read().strip().splitlines()\nK, W = map(int, lines[0].split())\ntimestamps = list(map(int, lines[1].split())) if len(lines) > 1 else []\n\nq = deque()\nout = []\nfor t in timestamps:\n    while q and q[0] < t - W:\n        q.popleft()\n    if len(q) <= K:\n        q.append(t)\n        out.append(\"true\")\n    else:\n        out.append(\"false\")\nprint(\" \".join(out))"
+    },
+    "testCases": [
+      {
+        "id": "sample-1",
+        "isHidden": false,
+        "input": "3 1000\n100 200 300",
+        "expectedOutput": "true true true"
+      },
+      {
+        "id": "sample-2",
+        "isHidden": false,
+        "input": "2 1000\n100 150 200",
+        "expectedOutput": "true true false"
+      },
+      {
+        "id": "h-f3628a",
+        "isHidden": true,
+        "input": "3 500\n1201 1202 1203 1204 1205 1206",
+        "expectedOutput": "true true true false false false",
+        "bugClass": "limit"
+      },
+      {
+        "id": "h-b198cd",
+        "isHidden": true,
+        "input": "2 1000\n101 101 1101 1101 2101 2101",
+        "expectedOutput": "true true true true true true",
+        "bugClass": "boundary"
+      }
+    ],
+    "checklist": [
+      {
+        "linkedTestId": "h-f3628a",
+        "label": "Enforces the request cap during a burst"
+      },
+      {
+        "linkedTestId": "h-b198cd",
+        "label": "Expires requests on the exact window boundary"
+      }
+    ]
+  },
+  {
+    "id": "lru-cache-bug",
+    "version": 1,
+    "title": "Repair LRU Cache Eviction",
+    "roundType": "debug",
+    "difficulty": "Medium",
+    "tags": [
+      "Hash map",
+      "Cache"
+    ],
+    "executionContract": "stdin-stdout",
+    "promptMarkdown": "Implement a Least Recently Used (LRU) cache with fixed `capacity`. Both `GET key` and `PUT key value` mark `key` as most recently used. When inserting a new key at full capacity, evict the least recently used key.\n\n## Input Format\n\nLine 1: `capacity Q`. Next `Q` lines: `PUT key val` or `GET key`.\n\n## Output Format\n\nOne line per `GET` returning the integer value or `-1` if absent.",
+    "constraints": [
+      "1 <= capacity <= 2,000",
+      "1 <= Q <= 20,000",
+      "Keys and values are integers from 0 to 1,000,000,000"
+    ],
+    "starterCode": {
+      "javascript": "const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst [cap] = lines[0].trim().split(/\\s+/).map(Number);\nconst cache = new Map();\nconst out = [];\n\nfor (let i = 1; i < lines.length; i++) {\n  const parts = lines[i].trim().split(/\\s+/);\n  if (parts[0] === 'GET') {\n    const k = parts[1];\n    out.push(cache.has(k) ? String(cache.get(k)) : '-1');\n  } else {\n    const k = parts[1], v = Number(parts[2]);\n    if (cache.has(k)) cache.delete(k);\n    cache.set(k, v);\n    if (cache.size > cap + 1) {\n      const oldest = cache.keys().next().value;\n      cache.delete(oldest);\n    }\n  }\n}\nconsole.log(out.join('\\n'));",
+      "python": "import sys\nfrom collections import OrderedDict\n\nlines = sys.stdin.read().strip().splitlines()\ncap = int(lines[0].split()[0])\ncache = OrderedDict()\nout = []\nfor line in lines[1:]:\n    p = line.split()\n    if p[0] == \"GET\":\n        out.append(str(cache[p[1]]) if p[1] in cache else \"-1\")\n    else:\n        k, v = p[1], int(p[2])\n        if k in cache: del cache[k]\n        cache[k] = v\n        if len(cache) > cap + 1:\n            cache.popitem(last=False)\nprint(\"\\n\".join(out))"
+    },
+    "testCases": [
+      {
+        "id": "sample-1",
+        "isHidden": false,
+        "input": "2 2\nPUT 1 15\nGET 1",
+        "expectedOutput": "15"
+      },
+      {
+        "id": "sample-2",
+        "isHidden": false,
+        "input": "2 4\nPUT 1 10\nPUT 2 20\nPUT 3 30\nGET 1",
+        "expectedOutput": "-1"
+      },
+      {
+        "id": "h-1a70dd",
+        "isHidden": true,
+        "input": "1 4\nPUT 16 77\nPUT 23 78\nGET 16\nGET 23",
+        "expectedOutput": "-1\n78",
+        "bugClass": "capacity"
+      },
+      {
+        "id": "h-14c515",
+        "isHidden": true,
+        "input": "2 6\nPUT 11 101\nPUT 12 202\nGET 11\nPUT 13 303\nGET 12\nGET 11",
+        "expectedOutput": "101\n-1\n101",
+        "bugClass": "recency"
+      }
+    ],
+    "checklist": [
+      {
+        "linkedTestId": "h-1a70dd",
+        "label": "Evicts a key as soon as capacity is reached"
+      },
+      {
+        "linkedTestId": "h-14c515",
+        "label": "Refreshes recency on a successful read"
+      }
+    ]
+  },
+  {
+    "id": "cron-next-run-bug",
+    "version": 1,
+    "title": "Fix Cron Next-Run Scheduler",
+    "roundType": "debug",
+    "difficulty": "Hard",
+    "tags": [
+      "Arithmetic",
+      "Time"
+    ],
+    "executionContract": "stdin-stdout",
+    "promptMarkdown": "Given a 24-hour clock time `HH MM` and a minute interval `step` (dividing 60), compute the next scheduled run strictly after `HH:MM`. Valid minutes are `0, step, 2*step, ... < 60`. Format output as `HH:MM` with zero padding, wrapping `24:00` to `00:00`.\n\n## Input Format\n\nLine 1: integer `T`. Next `T` lines: `HH MM step`.\n\n## Output Format\n\nOne line per test case formatted as `HH:MM`.",
+    "constraints": [
+      "1 <= T <= 5,000",
+      "0 <= HH <= 23",
+      "0 <= MM <= 59",
+      "step in {1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30}"
+    ],
+    "starterCode": {
+      "javascript": "const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst T = Number(lines[0]);\nconst out = [];\n\nfor (let i = 1; i <= T; i++) {\n  let [h, m, step] = lines[i].trim().split(/\\s+/).map(Number);\n  let nextM = (Math.floor(m / step) + 1) * step;\n  let nextH = h;\n  const hh = String(nextH).padStart(2, '0');\n  const mm = String(nextM).padStart(2, '0');\n  out.push(hh + ':' + mm);\n}\nconsole.log(out.join('\\n'));",
+      "python": "import sys\nlines = sys.stdin.read().strip().splitlines()\nT = int(lines[0])\nout = []\nfor i in range(1, T + 1):\n    h, m, step = map(int, lines[i].split())\n    next_m = ((m // step) + 1) * step\n    out.append(f\"{h:02d}:{next_m:02d}\")\nprint(\"\\n\".join(out))"
+    },
+    "testCases": [
+      {
+        "id": "sample-1",
+        "isHidden": false,
+        "input": "2\n10 12 15\n10 15 15",
+        "expectedOutput": "10:15\n10:30"
+      },
+      {
+        "id": "sample-2",
+        "isHidden": false,
+        "input": "2\n10 12 15\n10 50 15",
+        "expectedOutput": "10:15\n11:00"
+      },
+      {
+        "id": "h-46356a",
+        "isHidden": true,
+        "input": "3\n17 55 10\n19 59 1\n21 50 20",
+        "expectedOutput": "18:00\n20:00\n22:00",
+        "bugClass": "hour"
+      },
+      {
+        "id": "h-d5e862",
+        "isHidden": true,
+        "input": "3\n23 59 30\n23 55 10\n23 32 30",
+        "expectedOutput": "00:00\n00:00\n00:00",
+        "bugClass": "day"
+      }
+    ],
+    "checklist": [
+      {
+        "linkedTestId": "h-46356a",
+        "label": "Carries minutes into the next hour"
+      },
+      {
+        "linkedTestId": "h-d5e862",
+        "label": "Wraps the schedule at midnight"
+      }
+    ]
+  },
+  {
+    "id": "merge-intervals",
+    "version": 1,
+    "title": "Merge Overlapping Intervals",
+    "roundType": "classic",
+    "difficulty": "Medium",
+    "tags": [
+      "Sorting",
+      "Intervals"
+    ],
+    "executionContract": "stdin-stdout",
+    "promptMarkdown": "Given `N` closed intervals `[start, end]`, merge all overlapping or touching intervals (`next.start <= curr.end`) and print the disjoint intervals sorted by start coordinate.\n\n## Input Format\n\nLine 1: integer `N`. Next `N` lines: two integers `start end`.\n\n## Output Format\n\nEach merged interval on its own line as `start end`.",
+    "constraints": [
+      "1 <= N <= 10,000",
+      "0 <= start <= end <= 10^9"
+    ],
+    "starterCode": {
+      "javascript": "const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst n = Number(lines[0]);\nconst intervals = [];\nfor (let i = 1; i <= n; i++) {\n  intervals.push(lines[i].trim().split(/\\s+/).map(Number));\n}\n\n// Write your solution below\n",
+      "python": "import sys\nlines = sys.stdin.read().strip().splitlines()\nn = int(lines[0])\nintervals = [list(map(int, lines[i].split())) for i in range(1, n + 1)]\n\n# Write your solution below\n"
+    },
+    "testCases": [
+      {
+        "id": "sample-1",
+        "isHidden": false,
+        "input": "4\n1 3\n2 6\n8 10\n15 18",
+        "expectedOutput": "1 6\n8 10\n15 18"
+      },
+      {
+        "id": "h-aa098b",
+        "isHidden": true,
+        "input": "5\n11 18\n1 5\n2 3\n5 11\n91 100",
+        "expectedOutput": "1 18\n91 100",
+        "bugClass": "touch"
+      },
+      {
+        "id": "h-bac748",
+        "isHidden": true,
+        "input": "4\n310 330\n30 51\n111 140\n41 43",
+        "expectedOutput": "30 51\n111 140\n310 330",
+        "bugClass": "order"
+      }
+    ],
+    "checklist": [
+      {
+        "linkedTestId": "h-aa098b",
+        "label": "Merges touching and nested intervals"
+      },
+      {
+        "linkedTestId": "h-bac748",
+        "label": "Returns disjoint intervals in sorted order"
+      }
+    ]
+  },
+  {
+    "id": "min-window-substring",
+    "version": 1,
+    "title": "Minimum Window Substring",
+    "roundType": "classic",
+    "difficulty": "Hard",
+    "tags": [
+      "Strings",
+      "Sliding window"
+    ],
+    "executionContract": "stdin-stdout",
+    "promptMarkdown": "Given strings `S` and `T`, print the shortest contiguous substring of `S` that contains every character of `T` (including duplicates). If no such substring exists, print `NONE`. Choose the earliest start if several windows tie.\n\n## Input Format\n\nLine 1: string `S`. Line 2: string `T`.\n\n## Output Format\n\nShortest valid substring of `S`, or `NONE`.",
+    "constraints": [
+      "1 <= |S|, |T| <= 50,000",
+      "Case-sensitive ASCII letters"
+    ],
+    "starterCode": {
+      "javascript": "const fs = require('fs');\nconst lines = fs.readFileSync(0, 'utf8').trim().split(/\\r?\\n/);\nconst S = lines[0] || '';\nconst T = lines[1] || '';\n\n// Write your solution below\n",
+      "python": "import sys\nlines = sys.stdin.read().strip().splitlines()\nS = lines[0] if len(lines) > 0 else \"\"\nT = lines[1] if len(lines) > 1 else \"\"\n\n# Write your solution below\n"
+    },
+    "testCases": [
+      {
+        "id": "sample-1",
+        "isHidden": false,
+        "input": "ADOBECODEBANC\nABC",
+        "expectedOutput": "BANC"
+      },
+      {
+        "id": "h-945b80",
+        "isHidden": true,
+        "input": "AAAABBBBAAAABBBBAAAABBBB\nAABC",
+        "expectedOutput": "NONE",
+        "bugClass": "absent"
+      },
+      {
+        "id": "h-7128a5",
+        "isHidden": true,
+        "input": "ZZZZZZZZZZZACBAZZZZAABCZZ\nAABC",
+        "expectedOutput": "ACBA",
+        "bugClass": "ties"
+      }
+    ],
+    "checklist": [
+      {
+        "linkedTestId": "h-945b80",
+        "label": "Handles missing characters"
+      },
+      {
+        "linkedTestId": "h-7128a5",
+        "label": "Counts duplicate characters and picks the earliest tie"
+      }
+    ]
+  }
+]

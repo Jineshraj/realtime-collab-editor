@@ -1,0 +1,44 @@
+# Local verification on a disposable Linux VM. No public execution API.
+services:
+  piston:
+    image: bench-phase0-piston:local
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: piston.Dockerfile
+    platform: linux/amd64
+    privileged: true
+    networks: [sandbox]
+    tmpfs:
+      - /tmp:exec,size=256m
+    cpus: 2
+    mem_limit: 1g
+    pids_limit: 256
+
+  verify:
+    image: bench-phase0-verify:local
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: runner/Dockerfile
+    networks: [sandbox]
+    depends_on: [piston]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  problems:
+    image: bench-problems:local
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: runner/problems.Dockerfile
+    networks: [sandbox]
+    depends_on: [piston]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  sandbox:
+    internal: true

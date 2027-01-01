@@ -5,16 +5,28 @@
   "license": "ISC",
   "author": "",
   "type": "module",
-  "main": "index.js",
+  "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "npx nodemon server.js",
+    "smoke": "node scripts/smoke.mjs",
+    "smoke:feedback": "node scripts/feedbackSmoke.mjs",
+    "smoke:sync": "node scripts/syncSmoke.mjs",
+    "smoke:providers": "node scripts/phase4Smoke.mjs",
+    "test": "node --test --test-timeout=60000 tests/*.test.js ../runner/*.test.mjs",
+    "dev": "node --watch server.js",
     "start": "node server.js"
   },
   "dependencies": {
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "fast-diff": "^1.3.0",
+    "helmet": "^9.0.0",
+    "node-diff3": "^4.0.0",
     "socket.io": "^4.8.3",
-    "y-socket.io": "^1.1.3"
+    "y-socket.io": "1.1.3",
+    "yjs": "^13.6.31"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "socket.io-client": "^4.8.3"
   }
 }

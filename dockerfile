@@ -1,26 +1,20 @@
-# Build the Frontent Build
-# Copy the dist folder content in Backend/public folder
-
-FROM node:20-alpine as frontend-builder
-
-COPY ./Frontend /app
-
-WORKDIR /app
-
-RUN npm install
-
+FROM node:22-alpine AS frontend
+WORKDIR /frontend
+COPY Frontend/package*.json ./
+RUN npm ci
+COPY Frontend/ ./
 RUN npm run build
 
-#for backend
-
-FROM node:20-alpine
-
-COPY ./Backend /app
-
-WORKDIR /app
-
-RUN npm install
-
-COPY --from=frontend-builder /app/dist /app/public
-
+FROM node:22-alpine
+WORKDIR /app/Backend
+COPY Backend/package*.json ./
+RUN npm ci --omit=dev
+COPY Backend/server.js ./
+COPY Backend/services/ ./services/
+COPY Backend/problems.json ./
+COPY runner/gateway.mjs runner/runtimes.json /app/runner/
+COPY --from=frontend /frontend/dist/ ./public/
+RUN mkdir -p data && chown node:node data
+ENV HOST=0.0.0.0
+USER node
 CMD ["node", "server.js"]

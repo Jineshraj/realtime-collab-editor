@@ -1,0 +1,12 @@
+services:
+  app:
+    environment:
+      APP_ORIGIN: https://localhost:3318
+      TLS_CERT_FILE: /run/secrets/arena_cert
+      TLS_KEY_FILE: /run/secrets/arena_key
+    secrets: [arena_cert, arena_key]
+secrets:
+  arena_cert:
+    file: ${TLS_CERT_FILE:?Supply a trusted localhost PEM certificate}
+  arena_key:
+    file: ${TLS_KEY_FILE:?Supply the corresponding PEM private key}

@@ -10,14 +10,25 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/instrument-sans": "^6.0.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.2",
     "@monaco-editor/react": "^4.7.0",
     "@tailwindcss/vite": "^4.3.1",
+    "fast-diff": "^1.3.0",
+    "monaco-editor": "0.55.1",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
+    "react-markdown": "^10.1.0",
+    "rehype-sanitize": "^6.0.0",
     "tailwindcss": "^4.3.1",
     "y-monaco": "^0.1.6",
-    "y-socket.io": "^1.1.3",
+    "y-socket.io": "1.1.3",
     "yjs": "^13.6.31"
+  },
+  "overrides": {
+    "monaco-editor": {
+      "dompurify": "^3.4.19"
+    }
   },
   "devDependencies": {
     "@types/react": "^19.2.17",
