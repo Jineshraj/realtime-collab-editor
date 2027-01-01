@@ -1,0 +1,46 @@
+# Disposable release rehearsal. No shared app/Piston network.
+services:
+  piston:
+    extends:
+      file: ../docker-compose.yml
+      service: piston
+  gateway:
+    image: bench-gateway:verify
+    pull_policy: never
+    depends_on: [piston]
+    networks: [sandbox, private]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ${BENCH_TEST_DIR:?}/gateway:/run/tls:ro
+  app:
+    image: bench-app:verify
+    pull_policy: never
+    depends_on: [gateway]
+    networks: [private, web]
+    ports: ["127.0.0.1:3319:3000"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      NODE_ENV: production
+      BENCH_ENVIRONMENT: isolated-test
+      APP_ORIGIN: https://127.0.0.1:3319
+      RUNNER_URL: https://gateway:8443
+      RUNNER_TLS_DIR: /run/tls
+      TLS_CERT_FILE: /run/tls/web.pem
+      TLS_KEY_FILE: /run/tls/web.key
+      USAGE_HMAC_SECRET: ${BENCH_TEST_SECRET:?}
+      BENCH_CONTROLS: /run/controls
+    volumes:
+      - isolated:/app/Backend/data
+      - ${BENCH_TEST_DIR:?}/app:/run/tls:ro
+      - ${BENCH_TEST_DIR:?}/controls:/run/controls:ro
+networks:
+  sandbox:
+    internal: true
+  private:
+    internal: true
+  web:
+volumes:
+  isolated: {}

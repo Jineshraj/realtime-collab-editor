@@ -122,7 +122,18 @@ export default function Arena({ room, paper, theme, leave, remember, settings })
     try {
       const { revision } = await session.current.socket.timeout(4000).emitWithAck("checkpoint");
       if (expectedRevision !== undefined && revision !== expectedRevision) return;
-      const data = await request("run", room, { roomId, mode, revision });
+      const execute = () => request("run", room, { roomId, mode, revision });
+      let data;
+      try { data = await execute(); }
+      catch (err) {
+        // Only a busy response guarantees no execution was accepted.
+        if (mode !== "sample" || !err.retryAfter) throw err;
+        setBusy("Retrying samples…");
+        await new Promise(resolve => setTimeout(resolve,err.retryAfter));
+        if (!session.current?.socket.connected) return;
+        // The server rejects this revision if the editor changed during the wait.
+        data = await execute();
+      }
       if (mode === "sample") {
         setRuns(data.results);
         setTab("Sample tests");

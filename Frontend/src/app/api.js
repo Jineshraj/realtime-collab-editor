@@ -4,7 +4,9 @@ const messages = {
   busy: "All runners are busy. Try again in two seconds.",
   room_limit: "Room limit reached. Resume an existing round or try again later.",
   run_limit: "Run limit reached. Wait one minute before running again.",
-  sandbox_unavailable: "Runner unavailable. Your code is saved. Check the local Docker stack.",
+  sandbox_unavailable: "Runner unavailable. Your code is saved. Try again later.",
+  execution_paused: "Execution is paused. Your edits are saved and submissions will wait for grading.",
+  ai_paused: "Cloud feedback is paused. Your checklist and previous reviews remain available.",
   out_of_sync: "The editor changed. Check your code and try again.",
   unauthorized: "Access expired. Return to History to resume.",
   resume_expired: "This session expired or was signed out.",
@@ -12,8 +14,8 @@ const messages = {
   time_up: "Time is up. Your code will be submitted automatically.",
   sample_required: "Run the current code first. Explain Failure needs a failing sample.",
   https_required: "Open Bench over HTTPS to use a personal key.",
-  invalid_key: "Check the OpenAI key in Settings.",
-  key_required: "Add a personal OpenAI key to regenerate.",
+  invalid_key: "Check your provider key in Settings.",
+  key_required: "Add a personal provider key to regenerate.",
 };
 export async function request(path, room, body, extra = {}) {
   const response = await fetch("/api/" + path, {
@@ -28,7 +30,12 @@ export async function request(path, room, body, extra = {}) {
   });
   if (response.status === 204) return;
   const value = await response.json();
-  if (!response.ok) throw Error(messages[value.error] || "Request failed. Please retry.");
+  if (!response.ok) {
+    const error = Error(messages[value.error] || "Request failed. Please retry.");
+    if (response.status === 503 && value.error === "busy" && response.headers.get("Retry-After") === "2")
+      error.retryAfter = 2000;
+    throw error;
+  }
   return value;
 }
 

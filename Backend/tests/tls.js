@@ -11,7 +11,7 @@ export function localhostTLS() {
   try {
     execFileSync(existsSync(gitSSL) ? gitSSL : "openssl", [
       "req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=localhost",
-      "-addext","subjectAltName=IP:127.0.0.1,DNS:localhost","-keyout",key,"-out",cert,
+      "-addext","subjectAltName=IP:127.0.0.1,DNS:localhost,DNS:gateway","-keyout",key,"-out",cert,
     ], { windowsHide:true, stdio:"pipe" });
     return { key: readFileSync(key), cert: readFileSync(cert) };
   } finally {

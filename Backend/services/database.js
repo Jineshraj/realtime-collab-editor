@@ -68,6 +68,8 @@ const migrations = [
     roomId TEXT PRIMARY KEY REFERENCES rooms ON DELETE CASCADE, leaseHash TEXT NOT NULL,
     clientKind TEXT NOT NULL, expiresAt INTEGER NOT NULL
   ) STRICT;`,
+  `ALTER TABLE submissions ADD COLUMN queuedAt INTEGER;
+   UPDATE submissions SET queuedAt=unixepoch()*1000 WHERE status IN ('pending','running');`,
 ];
 
 export function openDatabase(path) {

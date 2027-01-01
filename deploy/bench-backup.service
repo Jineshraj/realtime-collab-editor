@@ -1,0 +1,9 @@
+[Unit]
+Description=Prune and save an encrypted SQLite snapshot
+Requires=docker.service
+After=docker.service
+RequiresMountsFor=/srv/bench/identity /srv/bench/store
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/bench/deploy/host.sh save

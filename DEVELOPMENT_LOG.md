@@ -198,3 +198,27 @@ The [Docker browser test](runner/smoke.mjs) completed JavaScript Debug and Pytho
 **Verification** — All 39 backend, gateway and client tests passed, including the [provider contracts](Backend/tests/feedback.test.js) and [CLI tests](Backend/tests/cli.test.js). All four headless Chrome suites passed. The [Phase 4 browser suite](Backend/scripts/phase4Smoke.mjs) disabled browser directory access, checked a blocked Ollama connection, exercised simulated cloud and local feedback, downloaded the standalone client and launched it against the HTTPS app. A real file edit reached Monaco, the sample report returned to disk, the submitted snapshot stayed frozen and agent notes appeared in the debrief. Added the suite to CI. Frontend lint, the production bundle, CLI syntax, Docker image build and Git whitespace checks passed. The source and built CLI hashes matched.
 
 **Follow-up** — The provider tests used simulated responses and the browser tests used an injected runner. No paid model requests were made. Live cloud credentials, a real Ollama installation and browser permissions at the eventual deployed HTTPS origin remain unverified.
+
+## 014 — 2027-01-01 — Phase 5 — Private runner and release rehearsal
+
+**Goal** — Separate the application from privileged Piston and test the launch path with the two supported languages. GitHub Actions had passed the arena and sandbox jobs for the previous main commit df48cda.
+
+**Work completed** — Added a [gateway](runner/server.mjs) and [application client](runner/transport.mjs) with mutual TLS, client certificate pinning, runtime checks and a three-request limit. The release configuration sends only language, code, stdin and a bounded time budget. The gateway returns an allowlisted result. The application exposes separate liveness and readiness checks. The browser retries a busy sample request once after two seconds with the original editor revision. It does not repeat a submission or AI request.
+
+**Challenges and decisions**
+
+- The development Compose stack let the application reach Piston directly. The [release rehearsal](deploy/verify.compose.yml) instead connects the application to the gateway and places Piston on a separate internal network. The AWS design puts the two services on different machines.
+- A failed runner must not prevent someone from submitting. The [release smoke test](runner/releaseSmoke.mjs) stopped the gateway, checked the sample failure, queued a submission, restarted the application and verified that grading resumed under the original submission ID. Extended the folder and CLI suites to run against the built images.
+- Suspending execution and suspending cloud spending are independent operator actions. Added file-based controls, queued submission timestamps, and aggregate [CloudWatch metrics](Backend/services/operations.js) covering latency, retries, failures, disk availability, conflicts, spending estimates and unpriced calls. The tests check that pausing cloud calls preserves quota.
+
+**Verification** — All 42 backend, gateway and client tests passed. Frontend lint, the production bundle, all four Chrome suites and the app and gateway Docker builds passed. The final isolated release rehearsal completed real Piston JavaScript Debug and Python Classic rounds, WebSocket resume, browser folder sync, CLI fallback, post-submit notes and a simulated local model review. The sandbox suite passed its isolation and resource checks and all five problems in both languages. Temporary Docker projects and their test volumes were removed.
+
+## 015 — 2027-01-01 — Phase 5 — Recovery and restricted staging preparation
+
+**Work completed** — Added [encrypted SQLite backup and restore](Backend/services/backup.js), hourly maintenance units, a retention notice, separate app and runner Compose configurations, an Nginx proxy, restricted [staging infrastructure](deploy/staging.yml) and [ECR resources](deploy/registry.yml). The manual [release workflow](.github/workflows/release.yml) separates privileged verification from the publishing job. The [runbook](deploy/README.md) covers identity disks, prepared machine images, release digests, pause controls, alarms and rollback.
+
+**Challenges and decisions** — Copying an open SQLite file risks losing writes in the WAL. Used a consistent SQLite snapshot and authenticated encryption. Restore checks integrity, removes expired rooms and old counters, invalidates leases and refuses an occupied database path. The first Windows recovery test tried to remove a shared-memory file before the server closed. Reordered teardown and reran successfully. The hourly backups share the retained encrypted data volume, so recovery from loss of that volume remains outside this local backup design.
+
+**Verification** — Both CloudFormation templates passed cfn-lint. The rendered Compose layout checks and Bash syntax check passed. The [launch tests](Backend/tests/launch.test.js) covered trusted and rejected TLS clients, wrong backup keys, restoring a prior snapshot into a fresh database, expiry cleanup and rotation. These checks used local certificates and temporary databases.
+
+**Follow-up** — No AWS account was connected. No paid infrastructure, public deployment, ECR push or live provider request was made. The Phase 5 work is local. The live release workflow, staging isolation and load checks, deployed TLS and browser permissions, alarms and previous-image rollback still need verification. Keep public access closed until the remaining [launch gates](PLAN.md#phase-5--public-launch) pass.

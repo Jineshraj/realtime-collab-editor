@@ -10,11 +10,12 @@ import { createApp } from "../services/app.js";
 import { localhostTLS } from "../tests/tls.js";
 import { fake } from "../tests/roomFixture.js";
 
-const origin = "https://127.0.0.1:3353";
-const tls = localhostTLS();
+const release = process.env.ARENA_URL === "https://127.0.0.1:3319";
+const origin = release ? process.env.ARENA_URL : "https://127.0.0.1:3353";
+const tls = release ? {cert:await readFile(join(process.env.BENCH_TEST_DIR,"app","web.pem"))} : localhostTLS();
 const dir = await mkdtemp(join(tmpdir(),"bench-phase4-"));
 const cloud = [];
-const app = createApp(origin,{
+const app = release ? null : createApp(origin,{
   tls,runCase:fake,ai:{transport:async (url,init) => {
     cloud.push({url,key:init.headers.Authorization});
     return Response.json({choices:[{finish_reason:"stop",message:{content:JSON.stringify({answer:"Cloud hint"})}}]});
@@ -24,8 +25,10 @@ let browser, page, child;
 const faults = [];
 let output = "";
 try {
-  app.server.listen(3353,"127.0.0.1");
-  await once(app.server,"listening");
+  if (app) {
+    app.server.listen(3353,"127.0.0.1");
+    await once(app.server,"listening");
+  }
   browser = await chromium.launch({channel:process.platform === "win32" ? "chrome" : undefined});
   page = await browser.newPage({ignoreHTTPSErrors:true,viewport:{width:1380,height:850}});
   page.setDefaultTimeout(13000);
@@ -65,23 +68,29 @@ try {
     return route.fulfill({headers:cors,json:{done:true,message:{content:JSON.stringify(value)}}});
   });
   await page.goto(origin);
-  await click("Settings");
   const picker = page.getByRole("combobox",{name:/Provider/});
-  await picker.selectOption("groq");
-  await page.getByLabel("Personal API key").fill("fixture-groq-key");
-  await picker.selectOption("gemini");
-  assert.equal(await page.getByLabel("Personal API key").inputValue(),"");
-  await page.getByLabel("Personal API key").fill("fixture-gemini-key");
-  await click("Save");
+  if (!release) {
+    await click("Settings");
+    await picker.selectOption("groq");
+    await page.getByLabel("Personal API key").fill("fixture-groq-key");
+    await picker.selectOption("gemini");
+    assert.equal(await page.getByLabel("Personal API key").inputValue(),"");
+    await page.getByLabel("Personal API key").fill("fixture-gemini-key");
+    await click("Save");
+  }
   const created = page.waitForResponse(r => r.url() === origin+"/api/rooms");
   await click("Start round");
   const {roomId} = await (await created).json();
   await see("Connected");
   await click("Partner");
-  await click("Request hint");
-  await see("Cloud hint");
-  assert.deepEqual(cloud,[{url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-    key:"Bearer fixture-gemini-key"}]);
+  if (release) {
+    assert(await page.getByRole("button",{name:"Request hint"}).isDisabled());
+  } else {
+    await click("Request hint");
+    await see("Cloud hint");
+    assert.deepEqual(cloud,[{url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      key:"Bearer fixture-gemini-key"}]);
+  }
   await click("Settings");
   await picker.selectOption("ollama");
   await click("Connect to Ollama");
@@ -145,7 +154,7 @@ try {
   await see("Local review text");
   assert.equal(local.length,2);
   assert.equal(local[1].code,"// cliMergedDraft\n");
-  assert.equal(cloud.length,1);
+  assert.equal(cloud.length,release ? 0 : 1);
   assert(!output.includes(token));
   assert.deepEqual(faults,[]);
   console.log("Standalone HTTPS CLI, sample report, frozen grade, agent notes and direct local debrief passed");
@@ -160,6 +169,6 @@ try {
     await exited;
   }
   await browser?.close();
-  await app.close();
+  await app?.close();
   await rm(dir,{recursive:true,force:true});
 }

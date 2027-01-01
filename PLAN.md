@@ -331,9 +331,11 @@ Docker-AWS/
 
 ### Phase 5 — Public launch
 
-- [ ] Deploy the two-VM AWS topology, configure TLS, scoped secrets, release automation, health checks, dashboards, alerts and retention jobs. Update the README and deployment runbook.
-- [ ] Verify the runner boundary from section 2 in staging. Load-test three busy execution slots, bounded sample retries, priority grading and a runner outage. Test backup restore, expiry cleanup and rollback.
-- [ ] Run end-to-end Debug and Classic attempts on the release images. Include restart recovery, debrief generation, browser sync, CLI fallback and spend limits.
+- [x] Prepare and lint the two-host [staging](deploy/staging.yml) and [registry](deploy/registry.yml) templates. Add gateway mutual TLS, health checks, pause controls, aggregate telemetry, alarms, backup rotation, a [release workflow](.github/workflows/release.yml) and [deployment runbook](deploy/README.md).
+- [x] Exercise three busy slots, one bounded browser retry, priority grading, runner outage and spending limits locally. Verify encrypted SQLite restore, expiry cleanup and refusal to overwrite a live database in the [launch checks](Backend/tests/launch.test.js).
+- [x] Run [local release images](runner/releaseSmoke.mjs) through Debug and Classic attempts, WebSocket join, restart recovery, browser folder sync, CLI fallback and debrief generation with a simulated local model.
+- [ ] Publish the tested digests to ECR, prepare scoped identities and mount points, deploy the two EC2 hosts, verify HTTPS and WSS, confirm dashboards, alerts and backup jobs, and validate the runner boundary in section 2 on AWS.
+- [ ] Repeat load, outage, recovery, spending and both browser flows in staging. Rehearse a previous-image rollback with a compatible schema or a restored pre-migration database. Verify live provider access and Ollama browser permissions with the approved domain.
 
 **Public launch gate** — Release only after the dedicated runner is isolated, both language suites and end-to-end tests pass, recovery and deletion are verified, and operators can observe and suspend execution or AI spending.
 

@@ -64,7 +64,8 @@ export function attachFeedback(app, db, submission, now, config = {}) {
     });
   }
 
-  async function dispatch(id, key, prompt, submissionId, provider) {
+  async function dispatch(id, key, prompt, submissionId, provider, byok) {
+    config.count("AICalls");
     let result;
     try {
       result = await askCloud({ provider, id, apiKey: key, body: prompt.body, transport, timeout });
@@ -74,6 +75,13 @@ export function attachFeedback(app, db, submission, now, config = {}) {
     const sections = result?.sections;
     const status = sections ? "done" : "provider_unavailable";
     const [inputTokens, outputTokens] = result?.usage ?? [null, null];
+    config.count("InputTokens",inputTokens ?? 0);
+    config.count("OutputTokens",outputTokens ?? 0);
+    if (!byok) {
+      if (inputTokens === null || outputTokens === null ||
+        !(config.inputPrice > 0 && config.outputPrice > 0)) config.count("UnpricedCalls");
+      else config.count("EstimatedHostedUSD",(inputTokens*config.inputPrice+outputTokens*config.outputPrice)/1e6);
+    }
     transaction(db, () => {
       const updated = db.prepare(`UPDATE ai_requests SET status=?,inputTokens=?,outputTokens=?
         WHERE id=? AND status='running'`).run(status, inputTokens, outputTokens, id);
@@ -137,6 +145,7 @@ export function attachFeedback(app, db, submission, now, config = {}) {
         if (report.agentNotes || report.generated) return res.json(report);
         if (report.generation === "interrupted") return res.json(report);
       }
+      if (!local && config.paused?.()) return fail(503,"ai_paused");
       if (!local && !byok && !enabled) return send({ status: "unavailable_quota" });
       if (interactive && body.revision !== room.revision) return fail(409, "out_of_sync");
       const problem = problems.get(room.problemId);
@@ -152,10 +161,13 @@ export function attachFeedback(app, db, submission, now, config = {}) {
         return res.json({instructions,input,schema:text.format.schema,truncated:prompt.truncated});
       }
       const reservation = reserve({ room, ip: req.ipKey, byok, action, submissionId, keyHash, truncated: prompt.truncated });
-      if (!reservation) return send({ status: byok ? "rate_limited" : "unavailable_quota" });
+      if (!reservation) {
+        config.count("QuotaDenials");
+        return send({ status: byok ? "rate_limited" : "unavailable_quota" });
+      }
       const { id, joined } = reservation;
       if (!joined) {
-        const task = dispatch(id, key ?? apiKey, prompt, submissionId, provider).finally(() => pending.delete(id));
+        const task = dispatch(id, key ?? apiKey, prompt, submissionId, provider, byok).finally(() => pending.delete(id));
         pending.set(id, task);
       }
       return send(await pending.get(id));

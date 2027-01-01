@@ -36,5 +36,5 @@ export async function fixture(t, options = {}) {
     return client;
   }
   const run = (auth, mode = "submit", revision = 0) => api("run", auth, { roomId: auth.roomId, mode, revision });
-  return { url, room, socket, api, run, tick: app.tick };
+  return { url, room, socket, api, run, tick: app.tick, snapshot:app.snapshot };
 }

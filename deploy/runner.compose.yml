@@ -1,0 +1,29 @@
+services:
+  gateway:
+    image: ${GATEWAY_IMAGE:?tested gateway digest required}
+    pull_policy: never
+    depends_on: [piston]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["10.64.2.10:8443:8443"]
+    volumes:
+      - /srv/bench/identity/server:/run/tls:ro
+    networks: [ingress,sandbox]
+    logging: {driver: none}
+  piston:
+    image: ${PISTON_IMAGE:?tested runtime digest required}
+    pull_policy: never
+    restart: unless-stopped
+    platform: linux/amd64
+    privileged: true
+    networks: [sandbox]
+    tmpfs: ["/tmp:exec,size=256m"]
+    cpus: 2
+    mem_limit: 1g
+    pids_limit: 256
+    logging: {driver: none}
+networks:
+  ingress: {}
+  sandbox: {internal: true}

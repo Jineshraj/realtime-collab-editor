@@ -1,0 +1,258 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Bench restricted two-host staging network. Requires prepared encrypted images and identity disks.
+Parameters:
+  AppAmi: {Type: 'AWS::EC2::Image::Id'}
+  RunnerAmi: {Type: 'AWS::EC2::Image::Id'}
+  Zone: {Type: 'AWS::EC2::AvailabilityZone::Name'}
+  AppIdentity: {Type: 'AWS::EC2::Volume::Id'}
+  RunnerIdentity: {Type: 'AWS::EC2::Volume::Id'}
+  EmptyDataSnapshot:
+    Type: String
+    AllowedPattern: 'snap-[0-9a-f]+'
+    Description: Encrypted empty Linux filesystem with data and backups directories for UID 1000
+  OperatorIPv4:
+    Type: String
+    Description: Single authorized staging client public IPv4 address without prefix
+    AllowedPattern: '([0-9]{1,3}\.){3}[0-9]{1,3}'
+  Environment:
+    Type: String
+    Default: bench-staging
+    AllowedPattern: '[a-zA-Z0-9-]{1,48}'
+  AlertEmail: {Type: String}
+Rules:
+  SeparateDisks:
+    Assertions:
+      - Assert: !Not [!Equals [!Ref AppIdentity, !Ref RunnerIdentity]]
+        AssertDescription: Identities must be separate volumes
+Resources:
+  Network:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.64.0.0/16
+      EnableDnsSupport: true
+  AppSubnet:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Network, CidrBlock: 10.64.1.0/24, AvailabilityZone: !Ref Zone}
+  RunnerSubnet:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Network, CidrBlock: 10.64.2.0/24, AvailabilityZone: !Ref Zone, MapPublicIpOnLaunch: false}
+  Internet:
+    Type: AWS::EC2::InternetGateway
+  InternetLink:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref Network, InternetGatewayId: !Ref Internet}
+  WebRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Network}
+  WebRoute:
+    Type: AWS::EC2::Route
+    DependsOn: InternetLink
+    Properties: {RouteTableId: !Ref WebRoutes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Internet}
+  AppRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {RouteTableId: !Ref WebRoutes, SubnetId: !Ref AppSubnet}
+  LocalRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Network}
+  RunnerRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {RouteTableId: !Ref LocalRoutes, SubnetId: !Ref RunnerSubnet}
+  AppGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Staging HTTPS from operator only
+      VpcId: !Ref Network
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Sub '${OperatorIPv4}/32'}
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+  RunnerGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow authenticated execution only from app host
+      VpcId: !Ref Network
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 8443, ToPort: 8443, SourceSecurityGroupId: !GetAtt AppGroup.GroupId}
+      # Explicit loopback rule suppresses the default allow-all egress.
+      SecurityGroupEgress:
+        - {IpProtocol: '-1', CidrIp: 127.0.0.1/32}
+  AppToRunner:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !GetAtt AppGroup.GroupId
+      DestinationSecurityGroupId: !GetAtt RunnerGroup.GroupId
+      IpProtocol: tcp
+      FromPort: 8443
+      ToPort: 8443
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub '/bench/${Environment}', RetentionInDays: 7}
+  LogWriter:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: OnlyBenchLogs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Logs.Arn
+  AppProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {Roles: [!Ref LogWriter]}
+  AppConfig:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        ImageId: !Ref AppAmi
+        InstanceType: t3.medium
+        MetadataOptions: {HttpEndpoint: enabled, HttpTokens: required, HttpPutResponseHopLimit: 1}
+        IamInstanceProfile: {Name: !Ref AppProfile}
+        SecurityGroupIds: [!GetAtt AppGroup.GroupId]
+  RunnerConfig:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        ImageId: !Ref RunnerAmi
+        InstanceType: t3.medium
+        MetadataOptions: {HttpEndpoint: disabled}
+        SecurityGroupIds: [!GetAtt RunnerGroup.GroupId]
+  App:
+    Type: AWS::EC2::Instance
+    Properties:
+      LaunchTemplate: {LaunchTemplateId: !Ref AppConfig, Version: !GetAtt AppConfig.LatestVersionNumber}
+      SubnetId: !Ref AppSubnet
+      Tags: [{Key: Name, Value: !Sub '${Environment}-app'}]
+  Runner:
+    Type: AWS::EC2::Instance
+    Properties:
+      LaunchTemplate: {LaunchTemplateId: !Ref RunnerConfig, Version: !GetAtt RunnerConfig.LatestVersionNumber}
+      PrivateIpAddress: 10.64.2.10
+      SubnetId: !Ref RunnerSubnet
+      Tags: [{Key: Name, Value: !Sub '${Environment}-runner'}]
+  Address:
+    Type: AWS::EC2::EIP
+    DependsOn: InternetLink
+    Properties: {Domain: vpc, InstanceId: !Ref App}
+  Database:
+    Type: AWS::EC2::Volume
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AvailabilityZone: !Ref Zone
+      Size: 20
+      SnapshotId: !Ref EmptyDataSnapshot
+      VolumeType: gp3
+      Encrypted: true
+      Tags: [{Key: Name, Value: !Sub '${Environment}-data'}]
+  Storage:
+    Type: AWS::EC2::VolumeAttachment
+    Properties: {Device: /dev/sdf, InstanceId: !Ref App, VolumeId: !Ref Database}
+  AppSecrets:
+    Type: AWS::EC2::VolumeAttachment
+    Properties: {Device: /dev/sdg, InstanceId: !Ref App, VolumeId: !Ref AppIdentity}
+  RunnerSecrets:
+    Type: AWS::EC2::VolumeAttachment
+    Properties: {Device: /dev/sdg, InstanceId: !Ref Runner, VolumeId: !Ref RunnerIdentity}
+  Notifications:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription:
+        - {Endpoint: !Ref AlertEmail, Protocol: email}
+  RunnerOfflineAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: Bench
+      MetricName: RunnerReady
+      Dimensions: [{Name: Environment, Value: !Ref Environment}]
+      Period: 60
+      Statistic: Minimum
+      EvaluationPeriods: 2
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: breaching
+      AlarmActions: [!Ref Notifications]
+      OKActions: [!Ref Notifications]
+  BacklogAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: Bench
+      MetricName: OldestPendingMs
+      Dimensions: [{Name: Environment, Value: !Ref Environment}]
+      Period: 60
+      Statistic: Maximum
+      EvaluationPeriods: 2
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 60000
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Notifications]
+      OKActions: [!Ref Notifications]
+  FinalizationAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: Bench
+      MetricName: Failed
+      Dimensions: [{Name: Environment, Value: !Ref Environment}]
+      Period: 60
+      Statistic: Maximum
+      EvaluationPeriods: 1
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 0
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Notifications]
+      OKActions: [!Ref Notifications]
+  StorageLowAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: Bench
+      MetricName: DiskFreePercent
+      Dimensions: [{Name: Environment, Value: !Ref Environment}]
+      Period: 60
+      Statistic: Minimum
+      EvaluationPeriods: 2
+      ComparisonOperator: LessThanThreshold
+      Threshold: 15
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Notifications]
+      OKActions: [!Ref Notifications]
+  BudgetAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: Bench
+      MetricName: HostedCapPercent
+      Dimensions: [{Name: Environment, Value: !Ref Environment}]
+      Period: 60
+      Statistic: Maximum
+      EvaluationPeriods: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 80
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Notifications]
+      OKActions: [!Ref Notifications]
+  Overview:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Ref Environment
+      DashboardBody: !Sub |
+        {"widgets":[
+          {"type":"metric","x":0,"y":0,"width":12,"height":6,"properties":{"title":"Gateway and pause switches","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","RunnerReady","Environment","${Environment}"],["Bench","ExecutionPaused","Environment","${Environment}"],["Bench","AIPaused","Environment","${Environment}"]]}},
+          {"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{"title":"Queue and recovery","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","Pending","Environment","${Environment}"],["Bench","Failed","Environment","${Environment}"],["Bench","BusySamples","Environment","${Environment}"],["Bench","GradingRetries","Environment","${Environment}"]]}},
+          {"type":"metric","x":0,"y":6,"width":12,"height":6,"properties":{"title":"Execution and queue time (ms)","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","PythonLatencyMs","Environment","${Environment}"],["Bench","JavaScriptLatencyMs","Environment","${Environment}"],["Bench","OldestPendingMs","Environment","${Environment}"]]}},
+          {"type":"metric","x":12,"y":6,"width":12,"height":6,"properties":{"title":"Errors and sync","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","RunnerErrors","Environment","${Environment}"],["Bench","Timeouts","Environment","${Environment}"],["Bench","SyncConflicts","Environment","${Environment}"]]}},
+          {"type":"metric","x":0,"y":12,"width":12,"height":6,"properties":{"title":"Disk free and AI cap (%)","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","DiskFreePercent","Environment","${Environment}"],["Bench","HostedCapPercent","Environment","${Environment}"]]}},
+          {"type":"metric","x":12,"y":12,"width":12,"height":6,"properties":{"title":"Feedback requests","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","AICalls","Environment","${Environment}"],["Bench","QuotaDenials","Environment","${Environment}"],["Bench","UnpricedCalls","Environment","${Environment}"]]}},
+          {"type":"metric","x":0,"y":18,"width":12,"height":6,"properties":{"title":"Provider usage","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","InputTokens","Environment","${Environment}"],["Bench","OutputTokens","Environment","${Environment}"]]}},
+          {"type":"metric","x":12,"y":18,"width":12,"height":6,"properties":{"title":"Estimated hosted cost (USD)","region":"${AWS::Region}","period":60,"stat":"Sum","metrics":[["Bench","EstimatedHostedUSD","Environment","${Environment}"]]}}
+        ]}
+Outputs:
+  StagingAddress: {Value: !Ref Address}
+  DataVolume: {Value: !Ref Database}
+  RunnerAddress: {Value: !GetAtt Runner.PrivateIp}
+  DashboardName: {Value: !Ref Overview}

@@ -71,8 +71,8 @@ export function attachRooms(server, origin, db, grader, { now = Date.now, ttl = 
       const changed = db.prepare("UPDATE rooms SET status='submitted' WHERE id=? AND status='active' AND revision=?")
         .run(room.id, room.revision);
       if (!changed.changes) throw Error("stale room");
-      db.prepare(`INSERT INTO submissions(id,roomId,frozenCode,language,problemId,version)
-        VALUES (?,?,?,?,?,?)`).run(randomUUID(), room.id, frozenCode, room.language, room.problemId, room.version);
+      db.prepare(`INSERT INTO submissions(id,roomId,frozenCode,language,problemId,version,queuedAt)
+        VALUES (?,?,?,?,?,?,?)`).run(randomUUID(), room.id, frozenCode, room.language, room.problemId, room.version, now());
     });
     room.status = "submitted";
     docs.get(room.id)?.namespace.emit("frozen", frozenCode);

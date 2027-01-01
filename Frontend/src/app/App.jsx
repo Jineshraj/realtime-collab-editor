@@ -142,7 +142,8 @@ export default function App() {
           <Choice label="Duration" values={[30,45]} name={v => v + " min"} value={minutes} change={setMinutes}/>
         </div>
         <div>
-          <p className="demo-note">The timer keeps running if you leave. Resume from History for up to 24 hours.</p>
+          <p className="demo-note">The timer keeps running if you leave. Resume from History for up to 24 hours.
+            Encrypted backups may retain expired data for another 24 hours. Local files stay on your device.</p>
           <button className="start-round btn-accent" disabled={busy} onClick={() => enter()}>{busy ? "Starting…" : "Start round"}</button>
         </div>
       </aside>}

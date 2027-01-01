@@ -1,0 +1,51 @@
+services:
+  app:
+    image: ${APP_IMAGE:?tested ECR digest required}
+    pull_policy: never
+    restart: unless-stopped
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 45s
+    env_file: /srv/bench/identity/app.env
+    environment:
+      NODE_ENV: production
+      HOST: 127.0.0.1
+      PORT: "3000"
+      BENCH_PROXY: loopback
+      BENCH_ENVIRONMENT: ${BENCH_ENVIRONMENT:?environment name required}
+      BENCH_CONTROLS: /run/controls
+      RUNNER_URL: https://runner.bench.internal:8443
+      RUNNER_TLS_DIR: /run/tls
+      ARENA_DB: /app/Backend/data/arena.sqlite
+    extra_hosts: ["runner.bench.internal=10.64.2.10"]
+    volumes:
+      - /srv/bench/store/data:/app/Backend/data
+      - /srv/bench/identity/client:/run/tls:ro
+      - /etc/bench/controls:/run/controls:ro
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:?region required}
+        awslogs-group: /bench/${BENCH_ENVIRONMENT}
+        awslogs-stream: app
+        mode: non-blocking
+  snapshot:
+    profiles: [maintenance]
+    image: ${APP_IMAGE}
+    pull_policy: never
+    entrypoint: [node, services/backup.js]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      ARENA_DB: /data/arena.sqlite
+      BACKUP_KEY_FILE: /run/backup.key
+      BACKUP_DIR: /backups
+    tmpfs: ["/tmp:size=2g,mode=1777,noexec,nosuid,nodev"]
+    volumes:
+      - /srv/bench/store/data:/data
+      - /srv/bench/store/backups:/backups
+      - /srv/bench/identity/backup.key:/run/backup.key:ro

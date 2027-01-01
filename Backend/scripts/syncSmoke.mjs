@@ -5,15 +5,18 @@ import { chromium } from "playwright";
 import { createApp } from "../services/app.js";
 import { localhostTLS } from "../tests/tls.js";
 
-const origin = "https://127.0.0.1:3352";
-const app = createApp(origin, {
+const release = process.env.ARENA_URL === "https://127.0.0.1:3319";
+const origin = release ? process.env.ARENA_URL : "https://127.0.0.1:3352";
+const app = release ? null : createApp(origin, {
   tls: localhostTLS(),
   runCase: async ({stdin}) => ({status:"ok",run:{stdout:stdin,stderr:"",wall_time:4}}),
 });
 let browser, page;
 try {
-  app.server.listen(3352,"127.0.0.1");
-  await once(app.server,"listening");
+  if (app) {
+    app.server.listen(3352,"127.0.0.1");
+    await once(app.server,"listening");
+  }
   browser = await chromium.launch({channel: process.platform === "win32" ? "chrome" : undefined});
   page = await browser.newPage({ignoreHTTPSErrors:true,viewport:{width:1380,height:850}});
   page.setDefaultTimeout(14000);
@@ -220,5 +223,5 @@ try {
   throw error;
 } finally {
   await browser?.close();
-  await app.close();
+  await app?.close();
 }

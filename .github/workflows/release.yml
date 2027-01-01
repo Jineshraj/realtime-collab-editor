@@ -1,0 +1,87 @@
+name: Bench release candidate
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: bench-release
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix Backend && npm ci --prefix Frontend
+      - run: npm run lint --prefix Frontend && npm run build --prefix Frontend
+      - run: npm test --prefix Backend
+      - run: cd Backend && npx playwright install --with-deps chromium
+      - run: |
+          npm run smoke --prefix Backend
+          npm run smoke:feedback --prefix Backend
+          npm run smoke:sync --prefix Backend
+          npm run smoke:providers --prefix Backend
+      - run: |
+          node runner/fetch.mjs
+          docker compose build piston verify problems
+          node runner/check.mjs --problems
+          docker build -f runner/gateway.Dockerfile -t bench-gateway:verify .
+          docker build -f dockerfile -t bench-app:verify .
+          node runner/releaseSmoke.mjs
+      - run: docker save bench-gateway:verify bench-app:verify bench-phase0-piston:local | gzip -1 > images.tar.gz
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-images
+          path: images.tar.gz
+          retention-days: 1
+          compression-level: 0
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: bench-release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-images
+      - run: docker load -i images.tar.gz
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          aws-region: ${{ vars.AWS_REGION }}
+          role-to-assume: ${{ vars.PUBLISHER_ROLE }}
+          role-duration-seconds: 900
+      - name: Publish the exact tested images and record digest references
+        shell: bash
+        env:
+          REPO: ${{ vars.ECR_URI }}
+        run: |
+          set -euo pipefail
+          registry="${REPO%%/*}"
+          account=$(aws sts get-caller-identity --query Account --output text)
+          [[ "$registry" == "$account.dkr.ecr.$AWS_REGION.amazonaws.com" ]]
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          trap 'docker logout "$registry"' EXIT
+          for part in app gateway piston; do
+            source="bench-$part:verify"
+            if [[ "$part" == piston ]]; then source=bench-phase0-piston:local; fi
+            tag="$part-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            docker tag "$source" "$REPO:$tag"
+            docker push "$REPO:$tag"
+            digest=$(aws ecr describe-images --repository-name "${REPO#*/}" --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' --output text)
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            echo "${part^^}_IMAGE=$REPO@$digest" >> release.env
+          done
+          cat release.env >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-digests
+          path: release.env
+          retention-days: 90

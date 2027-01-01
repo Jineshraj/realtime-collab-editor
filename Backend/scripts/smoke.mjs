@@ -7,7 +7,8 @@ import { problems } from "../services/problems.js";
 
 const external = process.env.ARENA_URL;
 const origin = external || "http://localhost:3349";
-assert(["http://localhost:3349","http://localhost:3318"].includes(origin));
+const releaseTest = origin === "https://127.0.0.1:3319";
+assert(releaseTest || ["http://localhost:3349","http://localhost:3318"].includes(origin));
 const calls = [];
 if (!external) {
   // Verify browser assets independently of the API allowlist.
@@ -36,10 +37,13 @@ if (app) {
 let browser;
 try {
   browser = await chromium.launch({ channel: process.platform === "win32" ? "chrome" : undefined });
-  const page = await browser.newPage({ viewport: { width: 1380, height: 850 } });
+  const page = await browser.newPage({ ignoreHTTPSErrors:releaseTest, viewport: { width: 1380, height: 850 } });
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
-  page.on("console", msg => { if (msg.type() === "error") errors.push(msg.text().slice(0, 150)); });
+  page.on("console", msg => {
+    if (app && msg.location().url === origin+"/api/run" && msg.text().includes("503")) return;
+    if (msg.type() === "error") errors.push(msg.text().slice(0, 150));
+  });
   const button = name => page.getByRole("button", { name });
   const see = text => page.getByText(text, { exact: true }).first().waitFor();
   const shot = async name => {
@@ -69,9 +73,19 @@ try {
         clipboardData: data, bubbles: true, cancelable: true,
       }));
     }, source.trimEnd());
+    let attempts = 0;
+    if (app) await page.route("**/api/run",async route => {
+      if (route.request().postDataJSON().mode === "sample" && ++attempts === 1)
+        return route.fulfill({status:503,headers:{"Retry-After":"2"},json:{error:"busy"}});
+      return route.continue();
+    });
     await button(/^Run/).click();
     const samples = p.testCases.filter(t => !t.isHidden).length;
     await see(samples + "/" + samples + " passed");
+    if (app) {
+      assert.equal(attempts,2);
+      await page.unroute("**/api/run");
+    }
     await shot(language);
     // Reload an active attempt too. A lost edit must not grade as the starter.
     await page.reload();

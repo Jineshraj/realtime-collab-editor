@@ -37,7 +37,7 @@ export async function execute(input, remaining = limits.run_timeout) {
   job.run_timeout = Math.min(remaining, limits.run_timeout);
   job.run_cpu_time = Math.min(remaining, limits.run_cpu_time);
   const response = await fetch("http://piston:2000/api/v2/execute", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+    method: "POST", redirect:"error", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(job), signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) throw new Error(`execution HTTP ${response.status}`);

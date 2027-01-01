@@ -12,7 +12,7 @@ RUN npm ci --omit=dev
 COPY Backend/server.js ./
 COPY Backend/services/ ./services/
 COPY Backend/problems.json ./
-COPY runner/gateway.mjs runner/runtimes.json /app/runner/
+COPY runner/gateway.mjs runner/transport.mjs runner/runtimes.json /app/runner/
 COPY --from=frontend /frontend/dist/ ./public/
 RUN mkdir -p data && chown node:node data
 ENV HOST=0.0.0.0

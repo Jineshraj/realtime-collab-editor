@@ -118,6 +118,14 @@ In a POSIX shell use `BENCH_ORIGIN=https://localhost:3318 node sync.mjs <roomId>
 3. Use **Ctrl+C** to disconnect. Restart from the same parent to reconcile offline work. Type **YES** only to take over another active writer. The CLI stores hashes, revision and expiry under `~/.bench-sync` outside the workspace. Use a private OS profile. Expired state is pruned on launch. Disconnecting leaves your files intact.
 4. In a conflict, review the changed lines in a private terminal. Choose **l** for local, **s** for server, **m** to edit a separate merge file and type **APPLY**, or **q** to disconnect. Replaced drafts get timestamped backups. A noninteractive session stops on conflict. Reconnect in a terminal to resolve it. Links in managed paths are refused.
 
+## Phase 5 staging
+
+Bench has a [two-host staging runbook](deploy/README.md). The app host terminates HTTPS and WebSockets at Nginx and stores SQLite on encrypted EBS. It sends bounded execution requests over mutual TLS to a separate private gateway. Only the gateway shares Piston's network. The [staging template](deploy/staging.yml) requires prepared images, identity volumes and an operator IP. The [manual release workflow](.github/workflows/release.yml) publishes the tested images to ECR after environment approval. It does not change running hosts.
+
+**Launch status** — Local release rehearsals use disposable Docker networks. Keep access restricted to trusted testers pending live staging verification. The public repository includes the example assessments and their grading fixtures.
+
+**Retention** — Rooms and grading records expire after 24 hours. Quota counters are pruned daily after 48 hours. The staging maintenance job takes hourly encrypted snapshots and rotates them after 24 hours. An expired room can remain in a prior snapshot for up to another day under normal operation. Restores clean up expired rooms before use. Local sync files and exported Markdown remain under your control.
+
 ## Verification
 
 Use a clean stack with port 3318 free. The regular suite uses an injected executor. The private Docker checks run all trusted fixtures on the pinned runtimes and repeat the browser flow against the app container. See the [runner notes](runner/README.md) for isolation checks and resource budgets.
@@ -137,6 +145,10 @@ docker compose build piston verify problems
 node runner/check.mjs --problems
 docker build -f dockerfile -t bench-arena:local .
 node runner/smoke.mjs
+node deploy/check.mjs
+docker build -f runner/gateway.Dockerfile -t bench-gateway:verify .
+docker build -f dockerfile -t bench-app:verify .
+node runner/releaseSmoke.mjs
 ```
 
 The browser suite uses installed Chrome on Windows. Elsewhere run `npx playwright install --with-deps chromium` in `Backend` first. The feedback tests use OpenSSL from PATH or Git for Windows to generate disposable localhost certificates. They simulate OpenAI responses without spending credits. The arena tests edit the code, run samples, submit, check results and debrief, reload, resume and clear history. The Docker smoke test creates its own Compose project with a temporary database and removes it on exit.
@@ -149,7 +161,7 @@ The app can run without Docker for editor work. Start `npm start --prefix Backen
 - The editor locks at the server deadline. Samples stop then. The server accepts in-flight edits for another 15 seconds, then atomically freezes the canonical text. Startup applies overdue deadlines and reclaims interrupted grading attempts.
 - Three slots are shared. Grading has priority. A busy sample request returns HTTP 503 with a two-second retry delay. Runner failures back off from 2 to 30 seconds. Ten unsuccessful attempts require **Retry grading**, which keeps the original submission ID and frozen code. Completed results are immutable.
 - Rooms expire after 24 hours. Room tokens stay in memory, resume cookies are scoped and HttpOnly, and only digests are persisted. Resuming rotates the bearer token and disconnects the previous editor. Local history keeps at most 20 summaries without code or credentials. Clearing it removes the local shortcuts. Server data expires independently.
-- Classic rooms reject active assistance and folder routes. Public deployment belongs to Phase 5 of [PLAN.md](PLAN.md). The local stack has no mutual TLS runner gateway.
+- Classic rooms reject active assistance and folder routes. The original trusted local stack connects to Piston directly. The [release rehearsal](deploy/verify.compose.yml) uses the mutual TLS gateway with disposable certificates on port 3319.
 
 ## Phase 0 workbench
 

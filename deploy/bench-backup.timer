@@ -1,0 +1,9 @@
+[Unit]
+Description=Bench hourly backup and 24 hour rotation
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

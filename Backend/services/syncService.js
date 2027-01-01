@@ -103,7 +103,7 @@ function edit(room, before, after) {
   } finally { doc.destroy(); }
 }
 
-export function attachSync(app, db, rooms, now) {
+export function attachSync(app, db, rooms, now, count) {
   const root = "/api/rooms/:id";
   const lease = id => db.prepare("SELECT * FROM sync_leases WHERE roomId=? AND expiresAt>?").get(id, now());
   const owns = (room, key) => typeof key === "string" && lease(room.id)?.leaseHash === digest(key) && room.expiresAt > now();
@@ -175,6 +175,7 @@ export function attachSync(app, db, rooms, now) {
       "SELECT * FROM workspace_revisions WHERE roomId=? AND revision=?").get(room.id,baseRevision);
     const before = solution(room);
     function conflict(error) {
+      count("SyncConflicts");
       return res.status(409).json({ error, solution:publish(db,room,before) });
     }
     if (!base || base.hash !== baseHash || digest(base.content) !== baseHash) return conflict("base_unavailable");
@@ -202,7 +203,10 @@ export function attachSync(app, db, rooms, now) {
     const { content,syncLeaseId,baseHash } = req.body ?? {};
     if (!owns(room,syncLeaseId)) return fail(res,"lease_lost");
     if (!validText(content)) return fail(res,"invalid_content",413);
-    if (baseHash !== undefined && baseHash !== digest(room.agentDraft)) return fail(res,"merge_conflict");
+    if (baseHash !== undefined && baseHash !== digest(room.agentDraft)) {
+      count("SyncConflicts");
+      return fail(res,"merge_conflict");
+    }
     transaction(db, () => {
       db.prepare("UPDATE rooms SET agentDraft=? WHERE id=?").run(content,room.id);
       db.prepare(`UPDATE debriefs SET agentNotes=? WHERE submissionId IN

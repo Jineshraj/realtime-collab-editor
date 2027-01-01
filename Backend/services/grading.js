@@ -33,7 +33,13 @@ export async function evaluate(job, samplesOnly, runCase) {
   return results;
 }
 
-export function createGrader(db, { runCase = execute, now = Date.now, checkpoint = () => {} }) {
+export function createGrader(db, { runCase = execute, now = Date.now, checkpoint = () => {},
+  executionPaused = () => false, monitor }) {
+  const observed = monitor ? monitor.observe(runCase) : runCase;
+  function dispatch(input, budget) {
+    if (executionPaused()) throw Error("execution_paused");
+    return observed(input, budget);
+  }
   const active = new Set();
   let stopped = false;
   db.exec("UPDATE submissions SET status='pending', attemptId=NULL WHERE status='running'");
@@ -42,8 +48,14 @@ export function createGrader(db, { runCase = execute, now = Date.now, checkpoint
     let results;
     try {
       checkpoint("before");
-      results = await evaluate(job, false, runCase);
+      results = await evaluate(job, false, dispatch);
     } catch {
+      if (executionPaused()) {
+        db.prepare("UPDATE submissions SET status='pending',attempts=attempts-1,attemptId=NULL WHERE id=? AND attemptId=?")
+          .run(job.id,job.attemptId);
+        return;
+      }
+      monitor?.count("GradingRetries");
       const next = now() + Math.min(30000, 2000 * 2 ** (job.attempts - 1));
       db.prepare(`UPDATE submissions SET status=?,nextRetry=? WHERE id=? AND status='running' AND attemptId=?`)
         .run(job.attempts >= 10 ? "failed" : "pending", next, job.id, job.attemptId);
@@ -72,7 +84,7 @@ export function createGrader(db, { runCase = execute, now = Date.now, checkpoint
   }
 
   function pump() {
-    while (!stopped && active.size < 3) {
+    while (!stopped && active.size < 3 && !executionPaused()) {
       const job = db.prepare(`UPDATE submissions SET status='running',attempts=attempts+1,attemptId=?
         WHERE id=(SELECT id FROM submissions WHERE status='pending' AND nextRetry<=?
           ORDER BY nextRetry,rowid LIMIT 1) AND status='pending' RETURNING *`).get(randomUUID(), now());
@@ -85,8 +97,8 @@ export function createGrader(db, { runCase = execute, now = Date.now, checkpoint
     pump,
     sample(job) {
       pump();
-      if (active.size >= 3 || stopped) return null;
-      return track(evaluate(job, true, runCase));
+      if (active.size >= 3 || stopped || executionPaused()) return null;
+      return track(evaluate(job, true, dispatch));
     },
     async stop() { stopped = true; await Promise.allSettled(active); },
   };
