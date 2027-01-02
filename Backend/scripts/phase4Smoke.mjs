@@ -12,7 +12,7 @@ import { fake } from "../tests/roomFixture.js";
 
 const release = process.env.ARENA_URL === "https://127.0.0.1:3319";
 const origin = release ? process.env.ARENA_URL : "https://127.0.0.1:3353";
-const tls = release ? {cert:await readFile(join(process.env.BENCH_TEST_DIR,"app","web.pem"))} : localhostTLS();
+const tls = release ? {cert:await readFile(join(process.env.BENCH_TEST_DIR,"web","fullchain.pem"))} : localhostTLS();
 const dir = await mkdtemp(join(tmpdir(),"bench-phase4-"));
 const cloud = [];
 const app = release ? null : createApp(origin,{

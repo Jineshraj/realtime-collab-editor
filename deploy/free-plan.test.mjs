@@ -23,6 +23,36 @@ test("only the expected free account with confirmed credits and a day to spare p
   ]) assert.throws(()=>checkPlan({...plan,...changes},account,now));
 });
 
+test("foundation has only isolated networking and empty private image storage",()=>{
+  const template = JSON.parse(readFileSync(new URL("./foundation.json",import.meta.url),"utf8"));
+  assert(!template.Transform);
+  assert.deepEqual(Object.fromEntries(Object.entries(template.Resources).map(([id,r])=>[id,r.Type])),{
+    Network:"AWS::EC2::VPC",AppSubnet:"AWS::EC2::Subnet",RunnerSubnet:"AWS::EC2::Subnet",Images:"AWS::ECR::Repository",
+  });
+  for (const id of ["AppSubnet","RunnerSubnet"]) {
+    const {Properties:subnet} = template.Resources[id];
+    assert.equal(subnet.MapPublicIpOnLaunch,false);
+    assert.deepEqual(subnet.VpcId,{Ref:"Network"});
+    assert.deepEqual(subnet.AvailabilityZone,{Ref:"Zone"});
+  }
+  assert.equal(template.Resources.RunnerSubnet.Properties.CidrBlock,"10.64.2.0/24");
+  const repo = template.Resources.Images.Properties;
+  assert(!repo.RepositoryPolicyText);
+  assert.equal(repo.ImageTagMutability,"IMMUTABLE");
+  assert.equal(repo.EncryptionConfiguration.EncryptionType,"AES256");
+  assert.equal(repo.ImageScanningConfiguration.ScanOnPush,true);
+  const imports = new Set();
+  for (const file of ["staging.yml","registry.yml"]) {
+    const source = readFileSync(new URL(file,import.meta.url),"utf8");
+    assert.match(source,/FoundationStack:\s+Type: String\s+Default: bench-staging-foundation/);
+    for (const [,id] of source.matchAll(/Fn::ImportValue: !Sub '\$\{FoundationStack\}-(\w+)'/g)) {
+      assert.equal(template.Outputs[id].Export.Name["Fn::Sub"],"${AWS::StackName}-"+id);
+      imports.add(id);
+    }
+  }
+  assert.deepEqual(imports,new Set(["Network","AppSubnet","RunnerSubnet","Zone","RepositoryArn"]));
+});
+
 test("both staging host types match the eligibility check and use standard CPU credits",()=>{
   const template = readFileSync(new URL("./staging.yml",import.meta.url),"utf8");
   assert.equal(template.match(/InstanceType: t3\.small\s+CreditSpecification: \{CpuCredits: standard\}/g)?.length,2);
@@ -66,6 +96,32 @@ test("the HTTP challenge is opt-in and HTTPS remains operator-only",()=>{
   assert.match(template,/CertificateChallenge:\s+Type: AWS::EC2::SecurityGroupIngress\s+Condition: ValidateIp/);
   assert.match(template,/FromPort: 80\s+ToPort: 80\s+CidrIp: 0\.0\.0\.0\/0/);
   assert.match(template,/FromPort: 443, ToPort: 443, CidrIp: !Sub '\$\{OperatorIPv4\}\/32'/);
+});
+
+test("publisher has one exact environment subject and repository-scoped image permissions",()=>{
+  const workflow = readFileSync(new URL("../.github/workflows/release.yml",import.meta.url),"utf8");
+  assert.match(workflow,/workflow_dispatch:\s+inputs:\s+publish:[\s\S]*?type: boolean\s+required: true\s+default: false/);
+  assert.match(workflow,/\n  publish:\s+if: inputs\.publish && github\.ref == 'refs\/heads\/main'\s+needs: verify/);
+  assert.match(workflow,/node deploy\/free-plan\.mjs "\$account"\s+aws ecr get-login-password/);
+  const template = readFileSync(new URL("./registry.yml",import.meta.url),"utf8");
+  assert.match(template,/CreateGitHubProvider:\s+Type: String\s+Default: 'false'/);
+  assert.match(template,/Type: AWS::IAM::OIDCProvider\s+Condition: NeedsProvider/);
+  assert.match(template,/token\.actions\.githubusercontent\.com:aud: sts\.amazonaws\.com/);
+  assert(template.includes("token.actions.githubusercontent.com:sub: !Sub repo:${Repository}:environment:bench-release"));
+  const repository = template.split(/  Repository:\r?\n/)[1].split("  CreateGitHubProvider:")[0];
+  const pattern = new RegExp("^(?:"+repository.match(/AllowedPattern: '([^']+)'/)[1]+")$");
+  for (const repo of ["owner/repo","owner@42/repo@73"]) assert(pattern.test(repo));
+  for (const repo of ["owner/*","*/repo","owner@42/repo","owner/repo:ref:foo"]) assert(!pattern.test(repo));
+  const statements = template.split(/  PublishPolicy:\r?\n/)[1].split("Outputs:")[0].split("- Effect: Allow").slice(1);
+  assert.equal(statements.length,3);
+  const [plan,login,images] = statements;
+  assert.match(plan,/Action: freetier:GetAccountPlanState\s+Resource: '\*'/);
+  assert.match(plan,/aws:RequestedRegion: us-east-1/);
+  assert.match(login,/Action: ecr:GetAuthorizationToken\s+Resource: '\*'/);
+  assert.match(login,/aws:RequestedRegion: !Ref AWS::Region/);
+  assert(images.includes("Fn::ImportValue: !Sub '${FoundationStack}-RepositoryArn'"));
+  assert(!images.includes("*"));
+  assert(!template.includes("StringLike"));
 });
 
 test("regional EC2 checks reject unavailable, missing, paid or incompatible images",()=>{

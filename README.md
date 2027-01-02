@@ -120,13 +120,15 @@ In a POSIX shell use `BENCH_ORIGIN=https://localhost:3318 node sync.mjs <roomId>
 
 ## Phase 5 staging
 
+Start with the [isolated staging foundation](deploy/README.md#staging-without-consuming-credits) to prepare the VPC, two private subnets and an empty container repository. The GitHub publisher and the running environment are separate stacks. Manual releases default to verification only. Leave image publication and the compute stack off to preserve AWS credits.
+
 Use the [IP certificate procedure](deploy/README.md#https-without-a-domain) to serve HTTPS and WSS on the staging IP without buying a domain. The optional HTTP validation rule is off by default. CloudWatch receives up to ten custom metrics for one environment. The remaining counters stay in aggregate logs. Running AWS resources consumes credits and depends on the account staying on its Free Plan.
 
 **Free Plan staging** — Both hosts use `t3.small` with standard CPU credits. The [preflight and cleanup guide](deploy/README.md#free-plan-rehearsal) covers plan expiration, credits, image eligibility and retained resources. The staging app uses `BENCH_AI_MODE=local`. It offers only direct Ollama and rejects hosted and personal-key provider requests. The grading checklist works without any model. The development server still supports provider testing.
 
 Bench has a [two-host staging runbook](deploy/README.md). The app host terminates HTTPS and WebSockets at Nginx and stores SQLite on encrypted EBS. It sends bounded execution requests over mutual TLS to a separate private gateway. Only the gateway shares Piston's network. The [staging template](deploy/staging.yml) requires prepared images, identity volumes and an operator IP. The [manual release workflow](.github/workflows/release.yml) publishes the tested images to ECR after environment approval. It does not change running hosts.
 
-**Launch status** — Local release rehearsals use disposable Docker networks. Keep access restricted to trusted testers pending live staging verification. The public repository includes the example assessments and their grading fixtures.
+**Launch status** — The local release rehearsal and trusted main push checks exercise the staging Nginx configuration, IP certificate rotation, WebSocket sessions and runner recovery on disposable Docker networks. Keep access restricted to trusted testers pending live staging verification. The public repository includes the example assessments and their grading fixtures.
 
 **Retention** — Rooms and grading records expire after 24 hours. Quota counters are pruned daily after 48 hours. The staging maintenance job takes hourly encrypted snapshots and rotates them after 24 hours. An expired room can remain in a prior snapshot for up to another day under normal operation. Restores clean up expired rooms before use. Local sync files and exported Markdown remain under your control.
 

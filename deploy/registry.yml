@@ -1,53 +1,94 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Bench immutable artifacts and GitHub OIDC publisher
+Description: Optional publishing access to the Bench foundation repository for the protected GitHub release environment
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@2
 Parameters:
+  FoundationStack:
+    Type: String
+    Default: bench-staging-foundation
+    AllowedPattern: '[A-Za-z][A-Za-z0-9-]{0,100}'
   Repository:
     Type: String
     Default: Jineshraj/realtime-collab-editor
-    AllowedPattern: '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+'
+    Description: Exact owner/repo segment of the GitHub subject, including both immutable IDs if enabled
+    AllowedPattern: '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+|[A-Za-z0-9_.-]+@[0-9]+/[A-Za-z0-9_.-]+@[0-9]+'
+  CreateGitHubProvider:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: Enable only in an account without the GitHub Actions identity provider
+Conditions:
+  NeedsProvider: !Equals [!Ref CreateGitHubProvider, 'true']
 Resources:
-  Images:
-    Type: AWS::ECR::Repository
+  GitHubProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: NeedsProvider
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: One account-wide GitHub issuer can serve multiple independently scoped roles.
+        must: [Reuse an existing issuer when present, Review other trusts before removing the retained provider]
     Properties:
-      ImageTagMutability: IMMUTABLE
-      ImageScanningConfiguration: {ScanOnPush: true}
-      EncryptionConfiguration: {EncryptionType: AES256}
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
   Publisher:
     Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Temporary credentials publish tested images from one protected environment.
+        must: [Require an exact subject and audience, Restrict the environment to reviewed main releases]
     Properties:
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
           - Effect: Allow
             Principal:
-              Federated: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+              Federated: !If
+                - NeedsProvider
+                - !Ref GitHubProvider
+                - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
             Action: sts:AssumeRoleWithWebIdentity
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
                 token.actions.githubusercontent.com:sub: !Sub repo:${Repository}:environment:bench-release
-      Policies:
-        - PolicyName: PublishBench
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action: freetier:GetAccountPlanState
-                Resource: '*'
-              - Effect: Allow
-                Action: ecr:GetAuthorizationToken
-                Resource: '*'
-              - Effect: Allow
-                Action:
-                  - ecr:BatchCheckLayerAvailability
-                  - ecr:CompleteLayerUpload
-                  - ecr:InitiateLayerUpload
-                  - ecr:PutImage
-                  - ecr:UploadLayerPart
-                  - ecr:DescribeImages
-                Resource: !GetAtt Images.Arn
+      ManagedPolicyArns: [!Ref PublishPolicy]
+  PublishPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Verify the Free Plan before publishing the tested release.
+        must: [Scope image uploads to this repository, Keep infrastructure and account changes outside this role]
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            # Free Tier has no resource ARN. Match the endpoint used by free-plan.mjs.
+            Action: freetier:GetAccountPlanState
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:RequestedRegion: us-east-1
+          - Effect: Allow
+            # ECR login has no resource ARN. Keep token requests in the stack region.
+            Action: ecr:GetAuthorizationToken
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:RequestedRegion: !Ref AWS::Region
+          - Effect: Allow
+            Action:
+              - ecr:BatchCheckLayerAvailability
+              - ecr:BatchGetImage
+              - ecr:CompleteLayerUpload
+              - ecr:InitiateLayerUpload
+              - ecr:PutImage
+              - ecr:UploadLayerPart
+              - ecr:DescribeImages
+            Resource:
+              Fn::ImportValue: !Sub '${FoundationStack}-RepositoryArn'
 Outputs:
-  RepositoryUri: {Value: !GetAtt Images.RepositoryUri}
   PublisherRole: {Value: !GetAtt Publisher.Arn}

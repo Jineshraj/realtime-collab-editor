@@ -1,9 +1,15 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: Bench restricted two-host staging network. Requires prepared encrypted images and identity disks.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@2
 Parameters:
+  FoundationStack:
+    Type: String
+    Default: bench-staging-foundation
+    AllowedPattern: '[A-Za-z][A-Za-z0-9-]{0,100}'
   AppAmi: {Type: 'AWS::EC2::Image::Id'}
   RunnerAmi: {Type: 'AWS::EC2::Image::Id'}
-  Zone: {Type: 'AWS::EC2::AvailabilityZone::Name'}
   AppIdentity: {Type: 'AWS::EC2::Volume::Id'}
   RunnerIdentity: {Type: 'AWS::EC2::Volume::Id'}
   EmptyDataSnapshot:
@@ -32,43 +38,32 @@ Rules:
       - Assert: !Not [!Equals [!Ref AppIdentity, !Ref RunnerIdentity]]
         AssertDescription: Identities must be separate volumes
 Resources:
-  Network:
-    Type: AWS::EC2::VPC
-    Properties:
-      CidrBlock: 10.64.0.0/16
-      EnableDnsSupport: true
-  AppSubnet:
-    Type: AWS::EC2::Subnet
-    Properties: {VpcId: !Ref Network, CidrBlock: 10.64.1.0/24, AvailabilityZone: !Ref Zone}
-  RunnerSubnet:
-    Type: AWS::EC2::Subnet
-    Properties: {VpcId: !Ref Network, CidrBlock: 10.64.2.0/24, AvailabilityZone: !Ref Zone, MapPublicIpOnLaunch: false}
   Internet:
     Type: AWS::EC2::InternetGateway
   InternetLink:
     Type: AWS::EC2::VPCGatewayAttachment
-    Properties: {VpcId: !Ref Network, InternetGatewayId: !Ref Internet}
+    Properties: {VpcId: {Fn::ImportValue: !Sub '${FoundationStack}-Network'}, InternetGatewayId: !Ref Internet}
   WebRoutes:
     Type: AWS::EC2::RouteTable
-    Properties: {VpcId: !Ref Network}
+    Properties: {VpcId: {Fn::ImportValue: !Sub '${FoundationStack}-Network'}}
   WebRoute:
     Type: AWS::EC2::Route
     DependsOn: InternetLink
     Properties: {RouteTableId: !Ref WebRoutes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Internet}
   AppRoutes:
     Type: AWS::EC2::SubnetRouteTableAssociation
-    Properties: {RouteTableId: !Ref WebRoutes, SubnetId: !Ref AppSubnet}
+    Properties: {RouteTableId: !Ref WebRoutes, SubnetId: {Fn::ImportValue: !Sub '${FoundationStack}-AppSubnet'}}
   LocalRoutes:
     Type: AWS::EC2::RouteTable
-    Properties: {VpcId: !Ref Network}
+    Properties: {VpcId: {Fn::ImportValue: !Sub '${FoundationStack}-Network'}}
   RunnerRoutes:
     Type: AWS::EC2::SubnetRouteTableAssociation
-    Properties: {RouteTableId: !Ref LocalRoutes, SubnetId: !Ref RunnerSubnet}
+    Properties: {RouteTableId: !Ref LocalRoutes, SubnetId: {Fn::ImportValue: !Sub '${FoundationStack}-RunnerSubnet'}}
   AppGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
       GroupDescription: Staging HTTPS from operator only
-      VpcId: !Ref Network
+      VpcId: {Fn::ImportValue: !Sub '${FoundationStack}-Network'}
       SecurityGroupIngress:
         - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Sub '${OperatorIPv4}/32'}
       SecurityGroupEgress:
@@ -87,7 +82,7 @@ Resources:
     Type: AWS::EC2::SecurityGroup
     Properties:
       GroupDescription: Allow authenticated execution only from app host
-      VpcId: !Ref Network
+      VpcId: {Fn::ImportValue: !Sub '${FoundationStack}-Network'}
       SecurityGroupIngress:
         - {IpProtocol: tcp, FromPort: 8443, ToPort: 8443, SourceSecurityGroupId: !GetAtt AppGroup.GroupId}
       # Explicit loopback rule suppresses the default allow-all egress.
@@ -147,14 +142,14 @@ Resources:
     Type: AWS::EC2::Instance
     Properties:
       LaunchTemplate: {LaunchTemplateId: !Ref AppConfig, Version: !GetAtt AppConfig.LatestVersionNumber}
-      SubnetId: !Ref AppSubnet
+      SubnetId: {Fn::ImportValue: !Sub '${FoundationStack}-AppSubnet'}
       Tags: [{Key: Name, Value: !Sub '${Environment}-app'}]
   Runner:
     Type: AWS::EC2::Instance
     Properties:
       LaunchTemplate: {LaunchTemplateId: !Ref RunnerConfig, Version: !GetAtt RunnerConfig.LatestVersionNumber}
       PrivateIpAddress: 10.64.2.10
-      SubnetId: !Ref RunnerSubnet
+      SubnetId: {Fn::ImportValue: !Sub '${FoundationStack}-RunnerSubnet'}
       Tags: [{Key: Name, Value: !Sub '${Environment}-runner'}]
   Address:
     Type: AWS::EC2::EIP
@@ -165,7 +160,7 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      AvailabilityZone: !Ref Zone
+      AvailabilityZone: {Fn::ImportValue: !Sub '${FoundationStack}-Zone'}
       Size: 20
       SnapshotId: !Ref EmptyDataSnapshot
       VolumeType: gp3

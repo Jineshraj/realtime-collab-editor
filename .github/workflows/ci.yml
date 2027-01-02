@@ -22,7 +22,7 @@ jobs:
           bash -n deploy/host.sh
           bash -n deploy/reload-ip-cert.sh
           bash deploy/test-ip-https.sh
-      - run: pipx run --spec cfn-lint==1.64.0 cfn-lint deploy/registry.yml deploy/staging.yml
+      - run: pipx run --spec cfn-lint==1.64.0 cfn-lint deploy/foundation.json deploy/registry.yml deploy/staging.yml
       - run: docker build -f runner/gateway.Dockerfile -t bench-gateway:ci .
       - run: docker build -f dockerfile -t bench-app:ci .
       - run: node runner/fetch.mjs
@@ -50,3 +50,8 @@ jobs:
       - run: cd Backend && npx playwright install --with-deps chromium
       - run: docker build -f dockerfile -t bench-arena:local .
       - run: node runner/smoke.mjs
+      - name: Rehearse HTTPS proxy, certificate rotation and runner recovery
+        run: |
+          docker tag bench-arena:local bench-app:verify
+          docker build -f runner/gateway.Dockerfile -t bench-gateway:verify .
+          node runner/releaseSmoke.mjs

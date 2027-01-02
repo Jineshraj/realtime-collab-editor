@@ -1,0 +1,62 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Bench staging foundation with isolated subnets and an empty image repository. No hosts, public access or publishing credentials.",
+  "Metadata": {"AWSToolsMetrics": {"AWSAgentToolkit": "aws-cloudformation@2"}},
+  "Parameters": {
+    "Zone": {"Type": "AWS::EC2::AvailabilityZone::Name", "Description": "One standard zone for both hosts and their future volumes"}
+  },
+  "Resources": {
+    "Network": {
+      "Type": "AWS::EC2::VPC",
+      "Metadata": {"com.aws.cloudformation.Context": {
+        "why": "Keep staging separate from the default VPC.",
+        "must": ["No gateway or nonlocal routes in the foundation"]
+      }},
+      "Properties": {"CidrBlock": "10.64.0.0/16", "EnableDnsSupport": true}
+    },
+    "AppSubnet": {
+      "Type": "AWS::EC2::Subnet",
+      "Metadata": {"com.aws.cloudformation.Context": {
+        "why": "The app receives an operator route only during a separately approved rehearsal.",
+        "must": ["Never automatically assign public IPs"]
+      }},
+      "Properties": {
+        "VpcId": {"Ref": "Network"}, "AvailabilityZone": {"Ref": "Zone"},
+        "CidrBlock": "10.64.1.0/24", "MapPublicIpOnLaunch": false
+      }
+    },
+    "RunnerSubnet": {
+      "Type": "AWS::EC2::Subnet",
+      "Metadata": {"com.aws.cloudformation.Context": {
+        "why": "Reserve the private gateway range for the isolated execution host.",
+        "must": ["Keep 10.64.2.10 in this subnet", "No public IP or internet route"]
+      }},
+      "Properties": {
+        "VpcId": {"Ref": "Network"}, "AvailabilityZone": {"Ref": "Zone"},
+        "CidrBlock": "10.64.2.0/24", "MapPublicIpOnLaunch": false
+      }
+    },
+    "Images": {
+      "Type": "AWS::ECR::Repository",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Metadata": {"com.aws.cloudformation.Context": {
+        "why": "Reserve a private destination for verified releases without storing any image layers.",
+        "must": ["Keep tags immutable", "Keep publishing access separate", "Inventory retained repositories at teardown"]
+      }},
+      "Properties": {
+        "ImageTagMutability": "IMMUTABLE",
+        "ImageScanningConfiguration": {"ScanOnPush": true},
+        "EncryptionConfiguration": {"EncryptionType": "AES256"}
+      }
+    }
+  },
+  "Outputs": {
+    "Network": {"Value": {"Ref": "Network"}, "Export": {"Name": {"Fn::Sub": "${AWS::StackName}-Network"}}},
+    "AppSubnet": {"Value": {"Ref": "AppSubnet"}, "Export": {"Name": {"Fn::Sub": "${AWS::StackName}-AppSubnet"}}},
+    "RunnerSubnet": {"Value": {"Ref": "RunnerSubnet"}, "Export": {"Name": {"Fn::Sub": "${AWS::StackName}-RunnerSubnet"}}},
+    "Zone": {"Value": {"Ref": "Zone"}, "Export": {"Name": {"Fn::Sub": "${AWS::StackName}-Zone"}}},
+    "RepositoryArn": {"Value": {"Fn::GetAtt": ["Images", "Arn"]}, "Export": {"Name": {"Fn::Sub": "${AWS::StackName}-RepositoryArn"}}},
+    "RepositoryUri": {"Value": {"Fn::GetAtt": ["Images", "RepositoryUri"]}}
+  }
+}

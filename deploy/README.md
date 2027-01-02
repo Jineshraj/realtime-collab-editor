@@ -8,7 +8,7 @@ Keep the spending limit at **$0 out of pocket**. Use the local test below unless
 
 1. Before creating any AWS resources, use Node 22 and a current AWS CLI v2 with the intended operator profile. Run the first command below with the expected 12-digit account ID. It reads [GetAccountPlanState](https://docs.aws.amazon.com/cli/latest/reference/freetier/get-account-plan-state.html) and requires an active Free Plan, positive USD credits and more than 24 hours remaining. The day is a project cleanup margin. Check the actual balance and expiration in Billing and allow enough credits and time for the entire rehearsal and removal.
 2. Verify Free Plan availability for all services, including ECR, CloudWatch, SNS, EBS, snapshots and public IPv4. Count builders, image storage, logs, custom metrics, alarms and retained disks in the estimate. Use the [IP certificate option](#https-without-a-domain) for staging. Stop if anything needs a paid upgrade or eligibility is uncertain.
-3. After preparing images, run the second command with the target region and both private AMI IDs. It additionally requires EC2 DescribeInstanceTypes and DescribeImages permissions. Both [EC2 instance types and AMIs](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html) must pass AWS eligibility filters. If a custom AMI fails this check, stay local.
+3. For a later compute rehearsal only, run the second command with the target region and both prepared private AMI IDs. It additionally requires EC2 DescribeInstanceTypes and DescribeImages permissions. Both [EC2 instance types and AMIs](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html) must pass AWS eligibility filters. If a custom AMI fails this check, stay local.
 
 ```sh
 node deploy/free-plan.mjs "$ACCOUNT_ID"
@@ -21,6 +21,15 @@ Staging uses two x86-64 `t3.small` instances with [standard CPU credits](https:/
 
 **Before expiry or credit exhaustion** — End the demo while access is available. Stop new room creation, drain grading, make an encrypted backup and verify an offline restore with the key held separately. Keep only approved data within the retention window. Pause the app and backup timer, stop the containers, unmount the disks and remove the approved demo stacks after verifying backups. Confirm removal of the demo stacks and release of the IP. Inventory retained volumes, pre-created identity disks, AMIs and backing snapshots, builder instances, ECR images and repositories. Confirm ownership before removing any retained resource. Check Billing again and record the result privately.
 
+## Staging without consuming credits
+
+The [foundation](foundation.json) is a separate CloudFormation stack. The other templates expect the foundation stack name `bench-staging-foundation`. Use one standard availability zone in the target region. Both subnets start on the VPC's local route table with automatic public addresses disabled. The private repository uses AES256 and immutable tags. No IAM identity, image upload, gateway, public address, server, disk, log group or notification is part of this stack.
+
+1. Check the account and region and look for an existing stack first. If one exists, inspect its resources and outputs. Never create a duplicate or replace the VPC underneath attached hosts.
+2. For first setup review a CREATE change set with the `Zone` parameter. Expect only `Network`, `AppSubnet`, `RunnerSubnet` and `Images`. Stop on validation failures, additional resources or IAM capabilities. After execution verify both subnets have only local routes, no internet gateway and no interfaces, and the repository contains zero images.
+3. **Stop here to preserve credits.** AWS lists [VPC creation](https://aws.amazon.com/vpc/faqs/) and [native CloudFormation resources](https://aws.amazon.com/cloudformation/pricing/) without added service charges. [ECR storage and transfer](https://aws.amazon.com/ecr/pricing/) depend on usage. Leave the repository empty. Pushing source to GitHub triggers tests only. Manual release verification also defaults to skipping image upload.
+4. For later approved work, `registry.yml` imports the repository ARN and `staging.yml` imports the network, subnets and zone. Set `FoundationStack` on both to the producer stack name in the same region and account. Imports prevent deleting the foundation while either consumer uses its exports. Remove the consumer stacks first during teardown. Note the repository name before deleting the foundation. The repository is retained and requires separate cleanup after checking ownership and image retention requirements.
+
 ## 1. Rehearse the candidate
 
 Use a disposable Linux x86-64 Docker host with cgroup v2. Allow only trusted source and fixtures on the privileged runner. Run [the sandbox and problem gates](../runner/README.md) and [the app checks](../README.md#verification). Keep port 3319 free.
@@ -29,22 +38,28 @@ Use a disposable Linux x86-64 Docker host with cgroup v2. Allow only trusted sou
 node deploy/check.mjs
 node --test deploy/free-plan.test.mjs
 bash deploy/test-ip-https.sh
-cfn-lint deploy/registry.yml deploy/staging.yml
+cfn-lint deploy/foundation.json deploy/registry.yml deploy/staging.yml
 docker build -f runner/gateway.Dockerfile -t bench-gateway:verify .
 docker build -f dockerfile -t bench-app:verify .
 node runner/releaseSmoke.mjs
 ```
 
-The [rehearsal](verify.compose.yml) creates separate app and sandbox networks. It takes the gateway offline, queues a submission, restarts the app with execution paused, then confirms that the original submission completes. It exercises JavaScript Debug, Python Classic, resume, WebSockets, browser sync, CLI fallback and local feedback. The test replaces the native picker and Ollama. No provider key is needed. Test spending controls independently with the backend suite.
+The [rehearsal](verify.compose.yml) uses a pinned Nginx image and the rendered IP configuration. It publishes only the proxy on localhost port 3319. Nginx shares the app's network namespace so Express listens on loopback as in staging. Only the proxy mounts the web key. Node verifies the disposable certificate, rejects a mismatched name, checks HTTP 421 for an unexpected host and verifies a replacement certificate after an Nginx reload. This exercises rotation without contacting a certificate authority or changing the OS trust store.
+
+The [test](../runner/releaseSmoke.mjs) then takes the gateway offline, queues a submission, restarts the app with execution paused and confirms that the original submission completes. It exercises JavaScript Debug, Python Classic, resume, WebSockets, browser sync, CLI fallback and local feedback through Nginx. The test replaces the native picker and Ollama. No provider key is needed. Test spending controls independently with the backend suite.
 
 ## 2. Publish immutable images
 
 Obtain approval for the target account, region, HTTPS method, budget and retention. EC2, IPv4, EBS, ECR and monitoring can incur charges. Review CloudFormation change sets, including IAM changes, before execution.
 
-1. Set up the account's [GitHub Actions OIDC provider](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws) for the STS audience. Protect the GitHub environment `bench-release` with required reviewers and restrict it to the protected main branch. Do this before trusting the environment subject.
-2. Deploy `registry.yml` with `CAPABILITY_IAM`. Confirm the repository parameter matches the owner and repository exactly. Set the environment variables `PUBLISHER_ROLE` and `ECR_URI` from the two outputs, and `AWS_REGION` from the target region.
-3. Manually run [Bench release candidate](../.github/workflows/release.yml) on main. The verification job has no AWS permissions. The separate publishing job loads its exact image archive and uses the temporary role to push to one immutable repository. Review scan results. Keep the current and previous `release.env` artifacts with their commit IDs. Publication alone changes no host.
+1. Protect the GitHub environment `bench-release` with required reviewers and restrict it to the protected main branch. Do this before trusting the environment subject. Check the account's [GitHub Actions OIDC provider](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws). If it exists, verify the audience includes `sts.amazonaws.com` and leave `CreateGitHubProvider=false`. For an approved first installation in an account without that issuer, set it to `true`. Keep that setting on subsequent updates to the same stack. The provider is account-wide and retained on deletion. Check all role dependencies before any cleanup.
+2. Review a change set for `registry.yml` with `CAPABILITY_IAM`. Set `Repository` to the exact repository segment of the GitHub OIDC subject, either `owner/repo` or `owner@ownerID/repo@repoID` for immutable subjects. Never put an OIDC token in a log. The trust condition requires an exact match with the `bench-release` environment. Review the policy exception below before deployment. Set `PUBLISHER_ROLE` from the publisher's `PublisherRole`, `ECR_URI` from the foundation's `RepositoryUri` and `AWS_REGION` from the target region.
+3. Manually run [Bench release candidate](../.github/workflows/release.yml) on main. The verification job has no AWS permissions. Select `publish` only with explicit credit approval. The separate publishing job loads the tested image archive and uses the temporary role to push to one immutable repository. Review scan results. Keep the current and previous `release.env` artifacts with their commit IDs. Publication alone changes no host.
 4. On isolated image builders, pull **by digest** using a temporary read-only ECR role. Prepare encrypted x86-64 Linux AMIs with Docker, Compose v2, curl, flock and the host files below. Keep the app image only on the app AMI and gateway and Piston images only on the runner AMI. Confirm `docker image inspect` works for every digest after boot. Remove build credentials, Docker registry credentials, machine-specific identity and build logs before capture. Never bake TLS keys, database files or environment secrets into an AMI.
+
+### Publisher policy review
+
+CloudFormation Guard's `IAM_POLICYDOCUMENT_NO_WILDCARD_RESOURCE` rule flags the publisher policy. Two actions require `Resource: '*'` because [Free Tier plan lookup](https://docs.aws.amazon.com/service-authorization/latest/reference/list_freetier.html) and [ECR login](https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-push-iam.html) do not support resource ARNs. Conditions restrict the former to the Free Tier API endpoint in us-east-1 and the latter to the stack region. All image actions use only the repository ARN. The generic finding remains visible for review. Do not extend the wildcard statements to other actions.
 
 ## 3. Prepare the hosts and storage
 
@@ -66,7 +81,7 @@ Install the appropriate `app-mounts.conf` or `runner-mounts.conf` as `/etc/syste
 
 ## 4. Restrict and verify staging
 
-Create a change set from `staging.yml` with the two prepared AMIs, identity volume IDs, empty snapshot, availability zone, staging client IPv4 address and alert email. Use a unique environment name and `CAPABILITY_IAM`. The stack creates a new VPC, not a route into an existing application network. Confirm the designated app operator is the only allowed HTTPS source. For IP certificates select `EnableIpCertificate=true` during change set creation. After approval and stack creation, confirm the SNS subscription and follow the IP procedure below. For an existing domain leave the flag false, point its record to `StagingAddress` and start the proxy. Enable `bench-backup.timer` and verify its first successful run.
+Create a change set from `staging.yml` with the two prepared AMIs, identity volume IDs, empty snapshot, foundation stack name, staging client IPv4 address and alert email. Use a stable environment name and `CAPABILITY_IAM`. The stack attaches a gateway to the dedicated foundation VPC. Only the app subnet receives an internet route. Confirm that both identity volumes are in the exported zone. Confirm the designated app operator is the only allowed HTTPS source. For IP certificates select `EnableIpCertificate=true` during change set creation. After approval and stack creation, confirm the SNS subscription and follow the IP procedure below. For an existing domain leave the flag false, point its record to `StagingAddress` and start the proxy. Enable `bench-backup.timer` and verify its first successful run.
 
 - Verify the runner has no public IP, internet or NAT route, instance role, app volume or Docker socket. Confirm metadata is disabled and only the app security group can reach port 8443. Validate the gateway rejects an untrusted certificate and cannot expose Piston management. Validate OS firewall rules and the pinned runtime versions. [Security groups](https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html) alone do not block the VPC DNS resolver. Repeat the trusted job network-isolation checks on staging, including DNS, internet, metadata, gateway and application denial.
 - Verify `/health` for liveness and `/ready` for runner connectivity. Check a WSS join, sample and full submission, resume and debrief in both languages. Exercise three concurrent samples, a fourth busy response with a two-second delay, grading priority, gateway outage and recovery. Confirm one retry at most per sample action.

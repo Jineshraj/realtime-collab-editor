@@ -1,5 +1,12 @@
 name: Bench release candidate
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to private ECR after approval (uses storage credits)
+        type: boolean
+        required: true
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -36,14 +43,17 @@ jobs:
           docker build -f dockerfile -t bench-app:verify .
           node runner/releaseSmoke.mjs
       - run: docker save bench-gateway:verify bench-app:verify bench-phase0-piston:local | gzip -1 > images.tar.gz
+        if: inputs.publish
         shell: bash
       - uses: actions/upload-artifact@v4
+        if: inputs.publish
         with:
           name: tested-images
           path: images.tar.gz
           retention-days: 1
           compression-level: 0
   publish:
+    if: inputs.publish && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     environment: bench-release
