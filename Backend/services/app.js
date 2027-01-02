@@ -47,6 +47,7 @@ export function createApp(origin, options = {}) {
     req.ipKey = createHmac("sha256", usageSecret).update(req.ip).digest("hex");
     next();
   }, express.json({ limit: "512kb" }));
+  app.get("/api/config", (_, res) => res.json({localAIOnly:!!options.ai?.localOnly}));
   app.get("/api/problems", (_, res) => res.json([...problems.values()].map(publicProblem)));
 
   function submission(room) {

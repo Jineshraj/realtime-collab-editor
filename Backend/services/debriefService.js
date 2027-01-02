@@ -12,7 +12,7 @@ export function attachFeedback(app, db, submission, now, config = {}) {
   const { apiKey, transport, timeout } = config;
   const daily = positive(config.dailyCap);
   const perMinute = positive(config.minuteCap ?? 30);
-  const enabled = !!(apiKey && daily && perMinute);
+  const enabled = !config.localOnly && !!(apiKey && daily && perMinute);
   const pending = new Map();
   // Single server only. A prior dispatch may have succeeded upstream.
   db.exec("UPDATE ai_requests SET status='interrupted' WHERE status='running'");
@@ -145,7 +145,7 @@ export function attachFeedback(app, db, submission, now, config = {}) {
         if (report.agentNotes || report.generated) return res.json(report);
         if (report.generation === "interrupted") return res.json(report);
       }
-      if (!local && config.paused?.()) return fail(503,"ai_paused");
+      if (!local && (config.localOnly || config.paused?.())) return fail(503,"ai_paused");
       if (!local && !byok && !enabled) return send({ status: "unavailable_quota" });
       if (interactive && body.revision !== room.revision) return fail(409, "out_of_sync");
       const problem = problems.get(room.problemId);

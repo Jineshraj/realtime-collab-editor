@@ -57,6 +57,35 @@ test("encrypted live WAL snapshot, authenticated rollback into a fresh DB, expir
   assert(!existsSync(file));
 });
 
+test("local-only staging rejects hosted and personal keys while preserving local prompts",async t=>{
+  let calls = 0;
+  const {room,api,run,snapshot} = await fixture(t,{
+    loopbackProxy:true,
+    ai:{localOnly:true,apiKey:"fixture-hosted-key",dailyCap:5,transport:async()=>{ calls++; }},
+  });
+  assert.deepEqual(await (await api("config")).json(),{localAIOnly:true});
+  const a = await room();
+  assert.equal(a.quota.enabled,false);
+  const path = "rooms/"+a.roomId;
+  const hint = {action:"hint",revision:0};
+  const key = {"x-forwarded-proto":"https","x-ai-key":"fixture-personal-key","x-ai-provider":"groq"};
+  const blocked = async (action,body,headers={}) => {
+    const response = await api(path+action,a,body,{"Idempotency-Key":"unique",...headers});
+    assert.equal(response.status,503);
+    assert.equal((await response.json()).error,"ai_paused");
+  };
+  await blocked("/ai",hint);
+  await blocked("/ai",hint,key);
+  assert.equal((await api(path+"/ai/local",a,hint)).status,200);
+  await run(a);
+  await pause();
+  await blocked("/debrief/generate",{});
+  await blocked("/debrief/regenerate",{},key);
+  assert.equal((await api(path+"/debrief/local",a,{})).status,200);
+  assert.equal(calls,0);
+  assert.equal(snapshot(true).AICalls,0);
+});
+
 test("operator brakes preserve queued grading, paid quota and aggregate-only reporting",async t=>{
   const dir = await temp(t);
   const {executionPaused,aiPaused} = switches(dir);

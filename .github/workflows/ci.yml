@@ -16,7 +16,12 @@ jobs:
       - run: npm run lint --prefix Frontend && npm run build --prefix Frontend
       - run: npm test --prefix Backend
       - run: node runner/check.mjs --config-only
-      - run: node deploy/check.mjs && bash -n deploy/host.sh
+      - run: node --test deploy/free-plan.test.mjs
+      - run: |
+          node deploy/check.mjs
+          bash -n deploy/host.sh
+          bash -n deploy/reload-ip-cert.sh
+          bash deploy/test-ip-https.sh
       - run: pipx run --spec cfn-lint==1.64.0 cfn-lint deploy/registry.yml deploy/staging.yml
       - run: docker build -f runner/gateway.Dockerfile -t bench-gateway:ci .
       - run: docker build -f dockerfile -t bench-app:ci .

@@ -7,6 +7,13 @@ export function switches(directory) {
   return {executionPaused:() => paused("execution"), aiPaused:() => paused("ai")};
 }
 
+// One environment uses at most ten custom metric identities. The remaining
+// aggregate fields stay in the log event without creating additional metrics.
+const cloudMetrics = [
+  "RunnerReady","OldestPendingMs","Failed","DiskFreePercent","HostedCapPercent",
+  "Pending","Timeouts","RunnerErrors","PythonLatencyMs","JavaScriptLatencyMs",
+];
+
 // CloudWatch Embedded Metric Format. Never emit a request object, job, IP or
 // dynamic dimension. Counters cover the last reporting period.
 export function monitor(db, options) {
@@ -48,7 +55,8 @@ export function monitor(db, options) {
     for (const name of ["Timeouts","RunnerErrors","GradingRetries","SyncConflicts","AICalls","InputTokens",
       "OutputTokens","QuotaDenials","EstimatedHostedUSD","UnpricedCalls","BusySamples"]) values[name]=counters[name] || 0;
     return { ...values, Environment:metrics?.environment, _aws:{Timestamp:time,CloudWatchMetrics:[{
-      Namespace:"Bench", Dimensions:[["Environment"]], Metrics:Object.keys(values).map(Name=>({Name})),
+      Namespace:"Bench", Dimensions:[["Environment"]],
+      Metrics:cloudMetrics.filter(name=>Object.hasOwn(values,name)).map(Name=>({Name})),
     }]}};
   }
   let timer, stopped = false;

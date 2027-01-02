@@ -92,6 +92,11 @@ try {
       key:"Bearer fixture-gemini-key"}]);
   }
   await click("Settings");
+  if (release) {
+    await page.getByText(/Cloud AI is disabled/).waitFor();
+    assert.deepEqual(await picker.locator("option").evaluateAll(options => options.map(o => o.value)),["ollama"]);
+    assert.equal(await page.getByLabel("Personal API key").count(),0);
+  }
   await picker.selectOption("ollama");
   await click("Connect to Ollama");
   await page.getByText(/Cannot reach Ollama/).waitFor();

@@ -10,11 +10,20 @@ const Arena = lazy(() => import("./Arena"));
 const historyKey = "bench.rounds.v1";
 
 function useSettings() {
-  const [current, save] = useState(initialSettings);
+  const [current, save] = useState(null);
   const [opened, setOpened] = useState(false);
-  const local = current.provider === "ollama";
-  return { ...current,local,name:providers[current.provider],personal:local || !!current.apiKey,opened, open: () => setOpened(true),
-    dialog: opened && <Settings current={current} save={save} close={() => setOpened(false)}/> };
+  useEffect(() => {
+    let active = true;
+    request("config").catch(() => null).then(config => {
+      if (active) save(config?.localAIOnly === false ? initialSettings() :
+        {provider:"ollama",apiKey:"",localOnly:true});
+    });
+    return () => { active = false; };
+  }, []);
+  const local = !current || current.provider === "ollama";
+  return { ...current,local,name:providers[current?.provider ?? "ollama"],personal:local ? !!current?.model : !!current.apiKey,
+    opened, open: () => setOpened(true),
+    dialog: opened && current && <Settings current={current} save={save} close={() => setOpened(false)}/> };
 }
 
 function readHistory() {

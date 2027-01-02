@@ -25,10 +25,11 @@ function Disclosure({ settings, quota, review = false }) {
   const available = review ? quota.debrief : quota.interactive;
   return <div className="partner-note">
     <div className="partner-line">
-      <strong>{settings.name}{settings.local ? " · " + settings.model : ""}</strong>
+      <strong>{settings.name}{settings.model ? " · " + settings.model : ""}</strong>
       <button className="btn-quiet" onClick={settings.open}>Settings</button>
     </div>
-    <p>{settings.local ? "Direct browser connection · no hosted quota" : settings.apiKey ? "Personal key · charges apply" : !quota.enabled ? "Hosted AI is off" :
+    <p>{settings.local && !settings.model ? "Connect to Ollama in Settings for local feedback." :
+      settings.local ? "Direct browser connection · no hosted quota" : settings.apiKey ? "Personal key · charges apply" : !quota.enabled ? "Hosted AI is off" :
       available + (review ? " hosted review left" : " of 5 hosted requests left")}</p>
     <p>{review ? "Generating sends submitted code and a grading summary" :
       "Each request sends your code, problem and failed samples"} to {settings.name}. Remove secrets first.</p>
@@ -69,7 +70,7 @@ export function Partner({ visible, room, session, settings, close, locked, runs,
     <Disclosure settings={settings} quota={quota}/>
     <div className="quick-row">
       {Object.entries(topics).map(([action, label]) => <button className="btn-surface" key={action}
-        disabled={busy || locked || (!settings.personal && !quota.interactive) || (action === "explain" && !explain)}
+        disabled={busy || locked || (!settings.personal && (settings.local || !quota.interactive)) || (action === "explain" && !explain)}
         onClick={() => send(action)}>{label}</button>)}
     </div>
     <div className="partner-scroll" aria-live="polite" ref={scroll}>
@@ -165,9 +166,9 @@ export function Debrief({ room, initial, settings, close }) {
       </section>}
       <Disclosure settings={settings} quota={report.quota} review/>
       <div role="status" className="demo-note">{busy ? "Generating feedback…" : error || (!settings.local && messages[report.generation]) ||
-        (regenerate && !settings.personal ? "Regeneration requires a personal key." : "")}</div>
+        (regenerate && !settings.local && !settings.personal ? "Regeneration requires a personal key." : "")}</div>
       <button className="btn-surface" onClick={generate}
-        disabled={busy || pending || (!settings.personal && (regenerate || !report.quota.debrief))}>
+        disabled={busy || pending || (!settings.personal && (settings.local || regenerate || !report.quota.debrief))}>
         {settings.local ? "Generate local feedback" : regenerate ? "Regenerate with my key" : "Generate feedback"}
       </button>
     </div>

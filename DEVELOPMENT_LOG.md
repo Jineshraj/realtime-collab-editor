@@ -222,3 +222,30 @@ The [Docker browser test](runner/smoke.mjs) completed JavaScript Debug and Pytho
 **Verification** — Both CloudFormation templates passed cfn-lint. The rendered Compose layout checks and Bash syntax check passed. The [launch tests](Backend/tests/launch.test.js) covered trusted and rejected TLS clients, wrong backup keys, restoring a prior snapshot into a fresh database, expiry cleanup and rotation. These checks used local certificates and temporary databases.
 
 **Follow-up** — No AWS account was connected. No paid infrastructure, public deployment, ECR push or live provider request was made. The Phase 5 work is local. The live release workflow, staging isolation and load checks, deployed TLS and browser permissions, alarms and previous-image rollback still need verification. Keep public access closed until the remaining [launch gates](PLAN.md#phase-5--public-launch) pass.
+
+## 016 — 2027-01-02 — Phase 5 — AWS Free Plan staging and local AI
+
+**Goal** — Keep the out-of-pocket budget at $0 during a short, operator-only AWS demo. Preserve the separate execution host and the local Docker setup.
+
+**Work completed** — Changed both [staging launch templates](deploy/staging.yml) to x86-64 t3.small with standard CPU credits. Reduced the backup scratch limit to 512 MiB. Added a [read-only account and image check](deploy/free-plan.mjs), its [tests](deploy/free-plan.test.mjs) and a [rehearsal and cleanup guide](deploy/README.md#free-plan-rehearsal). The manual release checks the target account before ECR login. It stops if the account, active Free Plan status, positive credits or a 24-hour cleanup margin cannot be confirmed. The separate operator check also tests regional eligibility and both prepared AMIs.
+
+**Challenges and decisions**
+
+- A hosted quota of zero still allowed someone to use a personal key. Staging now blocks both paths on the server. The existing Settings dialog offers only direct Ollama in local mode, skips saved cloud keys and keeps feedback buttons disabled until a model is selected. Grading and the checklist remain available without any model. The development server retains the cloud adapters for testing.
+- The first Docker build failed during a BuildKit image download. Rebuilt with Docker Desktop's built-in builder and loaded the image into the local engine. The rehearsal used disposable certificates, trusted submissions and a simulated local model. The test removed its containers, networks and volume.
+
+**Verification** — All 43 backend, gateway and client tests, three offline preflight tests, frontend lint and build, both CloudFormation templates, Compose checks and all four Chrome suites passed. The Docker release rehearsal passed JavaScript Debug and Python Classic, outage recovery, resume, folder and CLI sync, local-only settings and feedback. Vite still reports a large editor bundle.
+
+**Follow-up** — No AWS infrastructure, image publication, plan upgrade or paid model request occurred. The preflight tests used fixtures. The actual deployment images, service access, CPU credits under load, backup capacity, network isolation and browser permissions on AWS still require verification. Account checks do not cap resource usage or stop a running stack. Keep public access closed.
+
+## 017 — 2027-01-02 — Phase 5 — CloudWatch limit and HTTPS without a domain
+
+**Goal** — Prepare the Free Plan changes for public main without provisioning cloud resources or buying a domain. A read-only AWS check confirmed the instance type in both candidate regions. The two prepared machine images still need a separate eligibility check.
+
+**Work completed** — Limited [CloudWatch publication](Backend/services/operations.js) to eight custom metrics at idle and ten with both runtimes active. Kept all five alarm inputs and aligned the dashboard with the published names. Extra aggregate counters remain in the log event. Added an [IP certificate setup script](deploy/ip-https.sh), a [renewal hook](deploy/reload-ip-cert.sh) and the [operator procedure](deploy/README.md#https-without-a-domain). The operator can use the existing staging IP for HTTPS and WebSockets. The app stays restricted to one source address. The optional public port 80 rule is disabled by default and intended only for standalone certificate validation.
+
+**Challenges and decisions** — The IP is assigned after creation, so the operator verifies it against the instance metadata service before certificate issuance. The resulting Nginx configuration and app origin use the same address. No CA request runs during tests or a push. The first Docker outage rehearsal aborted after five seconds while the gateway client allowed up to eighteen seconds for a failed connection. Increased only the sample outage probe timeout to twenty-two seconds and retained the required HTTP 503 response and the production execution limits.
+
+**Verification** — Five offline preflight and infrastructure tests, proxy rendering and invalid IP rejection, Compose checks, both CloudFormation templates and all 43 backend tests passed. The rebuilt local Docker and Chrome rehearsal passed outage recovery, both languages and round types, resume, browser and CLI sync, and simulated local feedback. Disposable containers and volumes were removed. The GitHub push runs CI. Image publication remains a separate manual workflow.
+
+**Follow-up** — No deployment, certificate request, paid AI call or plan change was made. Live IP validation, renewal, staging permissions and final AMI eligibility remain unverified. Use a single stable environment and check shared CloudWatch usage. Compute, storage, logs, images and IPv4 can still draw down Free Plan credits.

@@ -22,7 +22,10 @@ function compose(...args) {
 const web = localhostTLS(),gateway = localhostTLS(),client = localhostTLS();
 function api(path,auth,body) {
   return new Promise((resolve,reject)=>{
-    const req = request(origin+path,{ca:web.cert,signal:AbortSignal.timeout(5000),
+    // During an outage the gateway client can spend 18s waiting for a failed
+    // connection. Allow the API to return its 503 before aborting the probe.
+    const timeout = path === "/api/run" && body?.mode === "sample" ? 22000 : 5000;
+    const req = request(origin+path,{ca:web.cert,signal:AbortSignal.timeout(timeout),
       headers:{Origin:origin,"Content-Type":"application/json",...(auth && {Authorization:"Bearer "+auth.roomToken})},
       method:body ? "POST":"GET"}, res=>{
       let data = "";

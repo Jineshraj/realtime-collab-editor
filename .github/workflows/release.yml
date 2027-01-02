@@ -20,6 +20,8 @@ jobs:
       - run: npm ci --prefix Backend && npm ci --prefix Frontend
       - run: npm run lint --prefix Frontend && npm run build --prefix Frontend
       - run: npm test --prefix Backend
+      - run: node --test deploy/free-plan.test.mjs
+      - run: node deploy/check.mjs && bash deploy/test-ip-https.sh
       - run: cd Backend && npx playwright install --with-deps chromium
       - run: |
           npm run smoke --prefix Backend
@@ -49,6 +51,14 @@ jobs:
       contents: read
       id-token: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: deploy/free-plan.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: actions/download-artifact@v4
         with:
           name: tested-images
@@ -67,6 +77,7 @@ jobs:
           registry="${REPO%%/*}"
           account=$(aws sts get-caller-identity --query Account --output text)
           [[ "$registry" == "$account.dkr.ecr.$AWS_REGION.amazonaws.com" ]]
+          node deploy/free-plan.mjs "$account"
           aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
           trap 'docker logout "$registry"' EXIT
           for part in app gateway piston; do

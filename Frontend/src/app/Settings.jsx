@@ -63,18 +63,19 @@ export function Settings({ current, close, save }) {
     } catch {
       if (persist || savedKey(provider) || forget) return setError("Browser storage is unavailable. Check site permissions.");
     }
-    save({provider:forget ? "openai" : provider,apiKey,model:local ? model : undefined});
+    save({provider:forget ? "openai" : provider,apiKey,model:local ? model : undefined,localOnly:current.localOnly});
     close();
   }
   return <Dialog title="AI & storage settings" close={close}>
     <div className="dialog-body">
       <label className="key-field">Provider
         <select className="provider-select" value={provider} disabled={busy} onChange={e => change(e.target.value)}>
-          {Object.entries(providers).map(([id,name]) => <option key={id} value={id}>{name}
+          {Object.entries(providers).filter(([id]) => !current.localOnly || id === "ollama").map(([id,name]) => <option key={id} value={id}>{name}
             {id === "openai" ? " · hosted or personal key" : id === "ollama" ? " · direct browser" : " · personal key"}</option>)}
         </select>
       </label>
       {local ? <>
+        {current.localOnly && <p className="demo-note">Cloud AI is disabled on this server. You can complete a round without a model.</p>}
         <p className="demo-note">Connect to localhost:11434 to list installed models. Only an explicit feedback request sends code.</p>
         <button className="btn-surface" disabled={busy} onClick={connect}>{busy ? "Connecting…" : "Connect to Ollama"}</button>
         {!!models.length && <label className="key-field">Local model

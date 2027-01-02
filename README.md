@@ -120,6 +120,10 @@ In a POSIX shell use `BENCH_ORIGIN=https://localhost:3318 node sync.mjs <roomId>
 
 ## Phase 5 staging
 
+Use the [IP certificate procedure](deploy/README.md#https-without-a-domain) to serve HTTPS and WSS on the staging IP without buying a domain. The optional HTTP validation rule is off by default. CloudWatch receives up to ten custom metrics for one environment. The remaining counters stay in aggregate logs. Running AWS resources consumes credits and depends on the account staying on its Free Plan.
+
+**Free Plan staging** — Both hosts use `t3.small` with standard CPU credits. The [preflight and cleanup guide](deploy/README.md#free-plan-rehearsal) covers plan expiration, credits, image eligibility and retained resources. The staging app uses `BENCH_AI_MODE=local`. It offers only direct Ollama and rejects hosted and personal-key provider requests. The grading checklist works without any model. The development server still supports provider testing.
+
 Bench has a [two-host staging runbook](deploy/README.md). The app host terminates HTTPS and WebSockets at Nginx and stores SQLite on encrypted EBS. It sends bounded execution requests over mutual TLS to a separate private gateway. Only the gateway shares Piston's network. The [staging template](deploy/staging.yml) requires prepared images, identity volumes and an operator IP. The [manual release workflow](.github/workflows/release.yml) publishes the tested images to ECR after environment approval. It does not change running hosts.
 
 **Launch status** — Local release rehearsals use disposable Docker networks. Keep access restricted to trusted testers pending live staging verification. The public repository includes the example assessments and their grading fixtures.
@@ -146,6 +150,8 @@ node runner/check.mjs --problems
 docker build -f dockerfile -t bench-arena:local .
 node runner/smoke.mjs
 node deploy/check.mjs
+node --test deploy/free-plan.test.mjs
+bash deploy/test-ip-https.sh
 docker build -f runner/gateway.Dockerfile -t bench-gateway:verify .
 docker build -f dockerfile -t bench-app:verify .
 node runner/releaseSmoke.mjs

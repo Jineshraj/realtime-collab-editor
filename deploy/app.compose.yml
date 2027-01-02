@@ -8,9 +8,15 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     stop_grace_period: 45s
-    env_file: /srv/bench/identity/app.env
+    env_file:
+      - /srv/bench/identity/app.env
+      - path: /etc/bench/origin.env
+        required: false
     environment:
       NODE_ENV: production
+      BENCH_AI_MODE: local
+      OPENAI_API_KEY: ""
+      FREE_AI_DAILY_GLOBAL_CAP: "0"
       HOST: 127.0.0.1
       PORT: "3000"
       BENCH_PROXY: loopback
@@ -44,7 +50,7 @@ services:
       ARENA_DB: /data/arena.sqlite
       BACKUP_KEY_FILE: /run/backup.key
       BACKUP_DIR: /backups
-    tmpfs: ["/tmp:size=2g,mode=1777,noexec,nosuid,nodev"]
+    tmpfs: ["/tmp:size=512m,mode=1777,noexec,nosuid,nodev"]
     volumes:
       - /srv/bench/store/data:/data
       - /srv/bench/store/backups:/backups

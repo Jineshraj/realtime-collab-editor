@@ -24,6 +24,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     environment:
       NODE_ENV: production
+      BENCH_AI_MODE: local
       BENCH_ENVIRONMENT: isolated-test
       APP_ORIGIN: https://127.0.0.1:3319
       RUNNER_URL: https://gateway:8443

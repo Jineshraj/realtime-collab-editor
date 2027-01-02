@@ -10,7 +10,7 @@ async function send(path, body) {
     if (!response.ok) throw Error();
     return await response.json();
   } catch {
-    throw Error("Cannot reach Ollama. Check the local service, origin and browser permissions, or choose a cloud provider. Your checklist remains available.");
+    throw Error("Cannot reach Ollama. Check the local service, origin and browser permissions. Your checklist remains available.");
   }
 }
 

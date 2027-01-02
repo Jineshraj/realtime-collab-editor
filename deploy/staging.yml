@@ -19,6 +19,13 @@ Parameters:
     Default: bench-staging
     AllowedPattern: '[a-zA-Z0-9-]{1,48}'
   AlertEmail: {Type: String}
+  EnableIpCertificate:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: Permit public port 80 for standalone certificate validation only
+Conditions:
+  ValidateIp: !Equals [!Ref EnableIpCertificate, 'true']
 Rules:
   SeparateDisks:
     Assertions:
@@ -66,6 +73,16 @@ Resources:
         - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Sub '${OperatorIPv4}/32'}
       SecurityGroupEgress:
         - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+  CertificateChallenge:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: ValidateIp
+    Properties:
+      GroupId: !GetAtt AppGroup.GroupId
+      IpProtocol: tcp
+      FromPort: 80
+      ToPort: 80
+      CidrIp: 0.0.0.0/0
+      Description: Standalone ACME HTTP-01 challenge only
   RunnerGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
@@ -112,7 +129,8 @@ Resources:
     Properties:
       LaunchTemplateData:
         ImageId: !Ref AppAmi
-        InstanceType: t3.medium
+        InstanceType: t3.small
+        CreditSpecification: {CpuCredits: standard}
         MetadataOptions: {HttpEndpoint: enabled, HttpTokens: required, HttpPutResponseHopLimit: 1}
         IamInstanceProfile: {Name: !Ref AppProfile}
         SecurityGroupIds: [!GetAtt AppGroup.GroupId]
@@ -121,7 +139,8 @@ Resources:
     Properties:
       LaunchTemplateData:
         ImageId: !Ref RunnerAmi
-        InstanceType: t3.medium
+        InstanceType: t3.small
+        CreditSpecification: {CpuCredits: standard}
         MetadataOptions: {HttpEndpoint: disabled}
         SecurityGroupIds: [!GetAtt RunnerGroup.GroupId]
   App:
@@ -242,17 +261,18 @@ Resources:
       DashboardName: !Ref Environment
       DashboardBody: !Sub |
         {"widgets":[
-          {"type":"metric","x":0,"y":0,"width":12,"height":6,"properties":{"title":"Gateway and pause switches","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","RunnerReady","Environment","${Environment}"],["Bench","ExecutionPaused","Environment","${Environment}"],["Bench","AIPaused","Environment","${Environment}"]]}},
-          {"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{"title":"Queue and recovery","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","Pending","Environment","${Environment}"],["Bench","Failed","Environment","${Environment}"],["Bench","BusySamples","Environment","${Environment}"],["Bench","GradingRetries","Environment","${Environment}"]]}},
-          {"type":"metric","x":0,"y":6,"width":12,"height":6,"properties":{"title":"Execution and queue time (ms)","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","PythonLatencyMs","Environment","${Environment}"],["Bench","JavaScriptLatencyMs","Environment","${Environment}"],["Bench","OldestPendingMs","Environment","${Environment}"]]}},
-          {"type":"metric","x":12,"y":6,"width":12,"height":6,"properties":{"title":"Errors and sync","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","RunnerErrors","Environment","${Environment}"],["Bench","Timeouts","Environment","${Environment}"],["Bench","SyncConflicts","Environment","${Environment}"]]}},
-          {"type":"metric","x":0,"y":12,"width":12,"height":6,"properties":{"title":"Disk free and AI cap (%)","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","DiskFreePercent","Environment","${Environment}"],["Bench","HostedCapPercent","Environment","${Environment}"]]}},
-          {"type":"metric","x":12,"y":12,"width":12,"height":6,"properties":{"title":"Feedback requests","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","AICalls","Environment","${Environment}"],["Bench","QuotaDenials","Environment","${Environment}"],["Bench","UnpricedCalls","Environment","${Environment}"]]}},
-          {"type":"metric","x":0,"y":18,"width":12,"height":6,"properties":{"title":"Provider usage","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","InputTokens","Environment","${Environment}"],["Bench","OutputTokens","Environment","${Environment}"]]}},
-          {"type":"metric","x":12,"y":18,"width":12,"height":6,"properties":{"title":"Estimated hosted cost (USD)","region":"${AWS::Region}","period":60,"stat":"Sum","metrics":[["Bench","EstimatedHostedUSD","Environment","${Environment}"]]}}
+          {"type":"metric","x":0,"y":0,"width":12,"height":6,"properties":{"title":"Runner health","region":"${AWS::Region}","period":60,"stat":"Minimum","metrics":[["Bench","RunnerReady","Environment","${Environment}"]]}},
+          {"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{"title":"Queue and failed submissions","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","Pending","Environment","${Environment}"],["Bench","Failed","Environment","${Environment}"]]}},
+          {"type":"metric","x":0,"y":6,"width":12,"height":6,"properties":{"title":"Runtime latency (ms)","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","PythonLatencyMs","Environment","${Environment}"],["Bench","JavaScriptLatencyMs","Environment","${Environment}"]]}},
+          {"type":"metric","x":12,"y":6,"width":12,"height":6,"properties":{"title":"Oldest pending submission (ms)","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","OldestPendingMs","Environment","${Environment}"]]}},
+          {"type":"metric","x":0,"y":12,"width":12,"height":6,"properties":{"title":"Execution errors","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","RunnerErrors","Environment","${Environment}"],["Bench","Timeouts","Environment","${Environment}"]]}},
+          {"type":"metric","x":12,"y":12,"width":12,"height":6,"properties":{"title":"Disk free and hosted AI cap (%)","region":"${AWS::Region}","period":60,"stat":"Maximum","metrics":[["Bench","DiskFreePercent","Environment","${Environment}"],["Bench","HostedCapPercent","Environment","${Environment}"]]}}
         ]}
 Outputs:
   StagingAddress: {Value: !Ref Address}
+  StagingOrigin:
+    Condition: ValidateIp
+    Value: !Sub 'https://${Address}'
   DataVolume: {Value: !Ref Database}
   RunnerAddress: {Value: !GetAtt Runner.PrivateIp}
   DashboardName: {Value: !Ref Overview}
